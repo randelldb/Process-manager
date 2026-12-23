@@ -361,14 +361,13 @@ const readSkill: ToolDef = {
   },
 };
 
+/** No execute: calling it ends the agent turn; the run engine pauses the run for a human. */
 const askHuman: ToolDef = {
   id: 'ask_human',
   description:
-    'Ask the human a question when you cannot continue without their input. The run pauses until they answer.',
+    'Ask the human a question when you cannot continue without their input. The run pauses ' +
+    'until they answer; the answer is returned as the result of this call. Ask one clear question.',
   input: z.object({ question: z.string().min(1) }),
-  execute: async () => {
-    throw new ToolError('ask_human is not available yet.');
-  },
 };
 
 export const completeStep: ToolDef = {

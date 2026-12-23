@@ -27,9 +27,17 @@ export function testApp(engine: Partial<EngineApi> = {}) {
   const services = createServices(config, db);
   const fullEngine: EngineApi = {
     testConnection: async () => 'hello',
+    runs: { answerHumanRequest: () => ({ ok: false, reason: 'not_found' }) },
     ...engine,
   };
-  const app = createApp({ config, db, services, engine: fullEngine, bus: new RunBus() });
+  const app = createApp({
+    config,
+    db,
+    services,
+    engine: fullEngine,
+    bus: new RunBus(),
+    onRunQueued: () => {},
+  });
   return { app, config, db, services };
 }
 

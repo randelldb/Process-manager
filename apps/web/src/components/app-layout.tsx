@@ -14,6 +14,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useOpenHumanRequests } from '@/lib/human';
 import { cn } from '@/lib/utils';
 
 type NavItem = { to: string; label: string; icon: LucideIcon; badge?: number };
@@ -22,13 +23,15 @@ export function AppLayout() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const open = useOpenHumanRequests();
+  const openCount = open.data?.length ?? 0;
 
   const nav: NavItem[] = [
     { to: '/processes', label: 'Processes', icon: Workflow },
     { to: '/skills', label: 'Skills', icon: Sparkles },
     { to: '/scripts', label: 'Scripts', icon: FileCode2 },
     { to: '/runs', label: 'Runs', icon: Play },
-    { to: '/inbox', label: 'Inbox', icon: Inbox },
+    { to: '/inbox', label: 'Inbox', icon: Inbox, badge: openCount },
     { to: '/assistant', label: 'Assistant', icon: Bot },
     { to: '/settings', label: 'Settings', icon: Settings },
   ];

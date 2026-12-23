@@ -3,7 +3,14 @@ import { ChevronRight, RotateCcw, Wrench } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
-import type { RunDetail, RunEventView, RunStepView, RunSummary } from '@pm/shared';
+import type {
+  HumanRequestView,
+  RunDetail,
+  RunEventView,
+  RunStepView,
+  RunSummary,
+} from '@pm/shared';
+import { HumanRequestForm } from '@/components/human-request-form';
 import { ErrorState, Page } from '@/components/page';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
@@ -95,12 +102,22 @@ export function RunDetailPage() {
             <strong>Run failed:</strong> {r.error}
           </div>
         ) : null}
+        {r.humanRequests
+          .filter((h) => !h.answeredAt && r.status === 'waiting_for_human')
+          .map((h) => (
+            <HumanRequestForm
+              key={h.id}
+              request={h}
+              stepName={r.steps.find((s) => s.id === h.runStepId)?.name}
+            />
+          ))}
         <Collapsible title="Input">
           <pre className="whitespace-pre-wrap break-words text-sm">{r.input}</pre>
         </Collapsible>
         {r.steps.map((step, i) => (
           <StepCard
             key={step.id}
+            requests={r.humanRequests.filter((h) => h.runStepId === step.id && h.answeredAt)}
             step={step}
             index={i}
             events={events.filter((e) => e.runStepId === step.id)}
@@ -149,6 +166,7 @@ function Collapsible({
 }
 
 function StepCard({
+  requests,
   step,
   index,
   events,
@@ -158,6 +176,7 @@ function StepCard({
   index: number;
   events: RunEventView[];
   defaultOpen: boolean;
+  requests: HumanRequestView[];
 }) {
   const [open, setOpen] = useState(defaultOpen);
   // Open the timeline when the step starts running (or fails) while you watch.
@@ -190,6 +209,26 @@ function StepCard({
         ) : step.status === 'pending' ? (
           <p className="text-sm text-muted-foreground">Not started yet.</p>
         ) : null}
+        {requests.map((h) => (
+          <div
+            key={h.id}
+            className={cn(
+              'rounded-md border px-3 py-2 text-sm',
+              h.decision === 'rejected'
+                ? 'border-destructive/40 bg-destructive/5'
+                : 'border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40',
+            )}
+          >
+            {h.kind === 'approval' ? (
+              <span className="font-medium">
+                {h.decision === 'approved' ? 'Approved by you' : 'Rejected by you'}
+              </span>
+            ) : (
+              <span className="font-medium">You answered “{h.question}”</span>
+            )}
+            {h.answer ? <span className="whitespace-pre-wrap">: {h.answer}</span> : null}
+          </div>
+        ))}
         {items.length ? (
           <div>
             <button
@@ -272,8 +311,18 @@ function timeline(events: RunEventView[]): Item[] {
       items.push({
         kind: 'human',
         key: `h${e.id}`,
-        label: e.type === 'human_question' ? 'Question to human' : 'Human answer',
-        text: String(p.question ?? p.answer ?? p.text ?? ''),
+        label:
+          e.type === 'human_question'
+            ? p.kind === 'approval'
+              ? 'Approval requested'
+              : 'Question to human'
+            : p.kind === 'approval'
+              ? 'Human decision'
+              : 'Human answer',
+        text:
+          e.type === 'human_answer' && p.decision
+            ? `${p.decision === 'approved' ? 'Approved' : 'Rejected'}${p.answer ? `: ${String(p.answer)}` : ''}`
+            : String(p.question ?? p.answer ?? p.text ?? ''),
         at: e.createdAt,
       });
     }

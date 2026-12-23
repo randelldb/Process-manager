@@ -117,3 +117,26 @@ that deviate from them. Newest at the bottom of each phase.
   `curl` in bash anyway.
 - **Web search** is Tavily (`POST /search`, Bearer key) or Brave (`GET /res/v1/web/search`,
   `X-Subscription-Token`), at most 20 results.
+
+## Phase 4
+
+- **Pause and resume without Mastra suspend/resume.** `ask_human` is a tool without `execute`:
+  calling it ends the agent turn with a pending tool call. The engine stores a
+  `human_requests` row (with the `tool_call_id`), sets the step and run to
+  `waiting_for_human` and stops. Everything needed to continue is in the database, so a waiting
+  run survives restarts (restart recovery only fails runs that were `running`).
+- **Resuming.** Answering stores the answer and puts the run back to `queued`; the worker picks
+  it up. The engine then adds the answer to the conversation (once, tracked with
+  `human_requests.applied`):
+  - a question: as the tool result of the pending `ask_human` call; the step continues;
+  - an approval (`requireHuman`): as a user message
+    `Human review of step "<name>": APPROVED|REJECTED. Comment from the human: …`; the step is
+    done and the next step starts. What happens after a rejection is up to the process
+    instructions.
+- **Approvals need a decision, questions need an answer** (400 otherwise). A request can be
+  answered once (409 afterwards). `ask_human` counts as a tool call for the run limit.
+- **Notifications.** The sidebar shows the number of open requests (polled every 5 s and
+  refreshed by live run events). The Inbox page has an "Action required" list. E-mail
+  notifications are out of scope.
+- **Run page.** Open requests are shown at the top with an answer form; answered questions and
+  decisions are shown on their step.

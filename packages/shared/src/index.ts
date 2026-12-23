@@ -382,3 +382,19 @@ export type RunDetail = RunSummary & {
   steps: RunStepView[];
   humanRequests: HumanRequestView[];
 };
+
+// ---------------------------------------------------------------------------
+// Human in the loop
+// ---------------------------------------------------------------------------
+
+export const answerHumanRequestInputSchema = z.object({
+  /** The answer to a question, or an optional comment with an approval decision. */
+  answer: z.string().max(20_000),
+  decision: z.enum(['approved', 'rejected']).optional(),
+});
+export type AnswerHumanRequestInput = z.infer<typeof answerHumanRequestInputSchema>;
+
+export type OpenHumanRequest = HumanRequestView & {
+  processName: string;
+  stepName: string | null;
+};

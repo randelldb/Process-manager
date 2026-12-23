@@ -1,6 +1,7 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import {
   type Db,
+  humanRequests,
   runEvents,
   runMessages,
   runs,
@@ -76,6 +77,48 @@ export class RunEngine {
 
   isActive(runId: string): boolean {
     return this.active.has(runId);
+  }
+
+  /**
+   * Stores the human's answer and queues the run, so the worker resumes it. Returns false when
+   * the request does not exist or was already answered.
+   */
+  answerHumanRequest(
+    requestId: string,
+    input: { answer: string; decision?: 'approved' | 'rejected' },
+  ):
+    | { ok: true; runId: string }
+    | { ok: false; reason: 'not_found' | 'already_answered' | 'invalid' } {
+    const { db } = this.host;
+    const request = db.select().from(humanRequests).where(eq(humanRequests.id, requestId)).get();
+    if (!request) return { ok: false, reason: 'not_found' };
+    if (request.answeredAt) return { ok: false, reason: 'already_answered' };
+    if (request.kind === 'approval' && !input.decision) return { ok: false, reason: 'invalid' };
+    if (request.kind === 'question' && !input.answer.trim())
+      return { ok: false, reason: 'invalid' };
+    const updated = db
+      .update(humanRequests)
+      .set({
+        answer: input.answer,
+        decision: request.kind === 'approval' ? input.decision : null,
+        answeredAt: now(),
+      })
+      .where(and(eq(humanRequests.id, requestId), sql`${humanRequests.answeredAt} is null`))
+      .run();
+    if (updated.changes === 0) return { ok: false, reason: 'already_answered' };
+    this.event(request.runId, request.runStepId, 'human_answer', {
+      requestId,
+      kind: request.kind,
+      answer: input.answer,
+      ...(request.kind === 'approval' ? { decision: input.decision } : {}),
+    });
+    const run = db
+      .select({ status: runs.status })
+      .from(runs)
+      .where(eq(runs.id, request.runId))
+      .get();
+    if (run?.status === 'waiting_for_human') this.setStatus(request.runId, 'queued');
+    return { ok: true, runId: request.runId };
   }
 
   /** Marks runs that were `running` when the server stopped as failed. */
@@ -295,6 +338,17 @@ export class RunEngine {
 
       const toolIds = this.toolsFor(step);
       db.update(runs).set({ currentStepId: step.id }).where(eq(runs.id, runId)).run();
+
+      if (rs.status === 'waiting_for_human') {
+        const resumed = this.applyHumanAnswer(runId, rs.id, step);
+        if (resumed === 'still_waiting') {
+          this.setStatus(runId, 'waiting_for_human');
+          return;
+        }
+        if (resumed === 'approved_or_rejected') continue;
+        // 'answered': the step continues with the answer in the conversation.
+      }
+
       if (rs.status === 'pending') {
         const prompt = await this.stepPrompt(step, index, snapshot.steps.length, toolIds);
         this.appendMessages(runId, [{ role: 'user', content: prompt }]);
@@ -302,7 +356,7 @@ export class RunEngine {
         this.event(runId, rs.id, 'message', { role: 'user', kind: 'step_prompt', text: prompt });
       }
 
-      const output = await this.runStep(runId, rs.id, step, toolIds, {
+      const outcome = await this.runStep(runId, rs.id, step, toolIds, {
         system,
         env,
         limits,
@@ -310,11 +364,102 @@ export class RunEngine {
         snapshot,
         controller,
       });
-      this.setStepStatus(runId, rs.id, 'done', { output });
+      if (outcome.kind === 'question') {
+        this.pause(runId, rs.id, 'question', outcome.question, outcome.toolCallId);
+        return;
+      }
+      if (step.requireHuman) {
+        this.setStepStatus(runId, rs.id, 'waiting_for_human', { output: outcome.output });
+        this.pause(runId, rs.id, 'approval', outcome.output);
+        return;
+      }
+      this.setStepStatus(runId, rs.id, 'done', { output: outcome.output });
     }
 
     db.update(runs).set({ currentStepId: null }).where(eq(runs.id, runId)).run();
     this.setStatus(runId, 'done');
+  }
+
+  /** Stores a question or approval request and puts the run in waiting_for_human. */
+  private pause(
+    runId: string,
+    runStepId: string,
+    kind: 'question' | 'approval',
+    question: string,
+    toolCallId?: string,
+  ) {
+    const { db } = this.host;
+    const request = db
+      .insert(humanRequests)
+      .values({ runId, runStepId, kind, question, toolCallId: toolCallId ?? null })
+      .returning()
+      .get();
+    if (kind === 'question') this.setStepStatus(runId, runStepId, 'waiting_for_human');
+    this.event(runId, runStepId, 'human_question', { requestId: request.id, kind, question });
+    this.setStatus(runId, 'waiting_for_human');
+  }
+
+  /**
+   * Adds the answer of an answered (not yet applied) human request to the conversation.
+   * - question: the answer becomes the result of the pending ask_human call; the step goes on.
+   * - approval: the decision is added as a message; the step is done.
+   */
+  private applyHumanAnswer(
+    runId: string,
+    runStepId: string,
+    step: Step,
+  ): 'answered' | 'approved_or_rejected' | 'still_waiting' {
+    const { db } = this.host;
+    const request = db
+      .select()
+      .from(humanRequests)
+      .where(
+        and(
+          eq(humanRequests.runStepId, runStepId),
+          isNotNull(humanRequests.answeredAt),
+          eq(humanRequests.applied, false),
+        ),
+      )
+      .orderBy(asc(humanRequests.createdAt))
+      .get();
+    if (!request) return 'still_waiting';
+
+    if (request.kind === 'question') {
+      this.appendMessages(runId, [
+        {
+          role: 'tool',
+          content: [
+            {
+              type: 'tool-result',
+              toolCallId: request.toolCallId ?? '',
+              toolName: 'ask_human',
+              output: { type: 'json', value: { answer: request.answer ?? '' } },
+            },
+          ],
+        },
+      ]);
+      this.event(runId, runStepId, 'tool_result', {
+        toolCallId: request.toolCallId ?? '',
+        toolName: 'ask_human',
+        result: { answer: request.answer ?? '' },
+      });
+    } else {
+      const decision = request.decision === 'approved' ? 'APPROVED' : 'REJECTED';
+      const comment = request.answer?.trim()
+        ? `\nComment from the human: ${request.answer.trim()}`
+        : '';
+      const text = `Human review of step "${step.name}": ${decision}.${comment}`;
+      this.appendMessages(runId, [{ role: 'user', content: text }]);
+      this.event(runId, runStepId, 'message', { role: 'user', kind: 'human', text });
+    }
+    db.update(humanRequests).set({ applied: true }).where(eq(humanRequests.id, request.id)).run();
+
+    if (request.kind === 'approval') {
+      this.setStepStatus(runId, runStepId, 'done');
+      return 'approved_or_rejected';
+    }
+    this.setStepStatus(runId, runStepId, 'running');
+    return 'answered';
   }
 
   /** Tool ids for a step: the allowed ones, read_skill when no skills are set, and complete_step. */
@@ -338,7 +483,9 @@ export class RunEngine {
       snapshot: ProcessSnapshot;
       controller: AbortController;
     },
-  ): Promise<string> {
+  ): Promise<
+    { kind: 'done'; output: string } | { kind: 'question'; question: string; toolCallId: string }
+  > {
     let abortReason: Error | undefined;
     const abort = (err: Error) => {
       abortReason ??= err;
@@ -432,7 +579,19 @@ export class RunEngine {
       this.appendMessages(runId, result.messages);
 
       const done = result.stopCalls.findLast((c) => c.toolName === 'complete_step');
-      if (done) return String((done.args as { output?: unknown })?.output ?? '');
+      if (done)
+        return { kind: 'done', output: String((done.args as { output?: unknown })?.output ?? '') };
+
+      if (result.pendingCall?.toolName === 'ask_human') {
+        const count = this.countToolCall(runId);
+        if (count > ctx.limits.maxToolCalls) {
+          throw new RunFailure(`Tool call limit exceeded (${ctx.limits.maxToolCalls} per run)`);
+        }
+        const question = String(
+          (result.pendingCall.args as { question?: unknown })?.question ?? '',
+        );
+        return { kind: 'question', question, toolCallId: result.pendingCall.toolCallId };
+      }
 
       if (++nudges > MAX_NUDGES) {
         throw new RunFailure(`The agent stopped ${MAX_NUDGES} times without calling complete_step`);

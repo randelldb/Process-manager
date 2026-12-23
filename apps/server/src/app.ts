@@ -11,6 +11,7 @@ import type { Config } from './config.ts';
 import { logger } from './logger.ts';
 import { authRoutes } from './routes/auth.ts';
 import { processRoutes, scriptRoutes, skillRoutes, toolRoutes } from './routes/library.ts';
+import { humanRoutes } from './routes/human.ts';
 import { processRunRoutes, runRoutes } from './routes/runs.ts';
 import { secretRoutes } from './routes/secrets.ts';
 import { settingsRoutes } from './routes/settings.ts';
@@ -23,7 +24,9 @@ import { SettingsService } from './services/settings.ts';
 import { SkillsService } from './services/skills.ts';
 
 /** What the HTTP layer needs from the engine package. */
-export type EngineApi = Pick<Engine, 'testConnection'>;
+export type EngineApi = Pick<Engine, 'testConnection'> & {
+  runs: Pick<Engine['runs'], 'answerHumanRequest'>;
+};
 
 export type Services = {
   secrets: SecretsService;
@@ -40,6 +43,8 @@ export type AppDeps = {
   services: Services;
   engine: EngineApi;
   bus: RunBus;
+  /** Wakes the worker after a run was queued. */
+  onRunQueued: (runId: string) => void;
 };
 
 export function createServices(
@@ -86,6 +91,7 @@ export function createApp(deps: AppDeps) {
   protectedApi.route('/processes', processRunRoutes(deps));
   protectedApi.route('/processes', processRoutes(deps));
   protectedApi.route('/runs', runRoutes(deps));
+  protectedApi.route('/human-requests', humanRoutes(deps));
   protectedApi.route('/tools', toolRoutes());
   api.route('/', protectedApi);
 

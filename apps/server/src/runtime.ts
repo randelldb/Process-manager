@@ -40,7 +40,7 @@ export function createRuntime(config: Config, opts: { db?: Db; pollMs?: number }
     },
   });
   const worker: Worker = new Worker(engine.runs, () => services.runs.queuedIds(), 3, opts.pollMs);
-  const app = createApp({ config, db, services, engine, bus });
+  const app = createApp({ config, db, services, engine, bus, onRunQueued: () => worker.kick() });
   return { db, bus, services, engine, worker, app, sandbox };
 }
 
