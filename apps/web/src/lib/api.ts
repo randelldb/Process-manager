@@ -38,3 +38,14 @@ export const api = {
 export function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
+
+/** Turns a 400 response with zod issues into one readable line. */
+export function validationText(err: unknown): string {
+  if (err instanceof ApiRequestError && Array.isArray(err.details)) {
+    const parts = err.details.map((d: { path?: (string | number)[]; message?: string } | string) =>
+      typeof d === 'string' ? d : `${d.path?.join('.') || 'input'}: ${d.message}`,
+    );
+    return parts.join('\n');
+  }
+  return errorText(err);
+}

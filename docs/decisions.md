@@ -48,3 +48,23 @@ that deviate from them. Newest at the bottom of each phase.
 - **shadcn/ui.** Components were added with the shadcn CLI. The CLI wrote `import { cn } from
 "cn"` and added the unrelated npm packages `cn` and `next-themes`; both were removed and the
   imports point at `@/lib/utils`. Theme follows the OS (`prefers-color-scheme`).
+
+## Phase 2
+
+- **Disk is the source of truth for skills and scripts.** Nothing about them is cached in the
+  database; every list reads the folders, so files added or edited by hand appear immediately.
+- **Skill validation.** Names follow the Agent Skills rules (lowercase letters, digits, single
+  hyphens, max 64) and must match the folder name; `description` is required (max 1024). A
+  broken SKILL.md is listed with a warning instead of failing the list. Saving keeps extra
+  frontmatter fields (`license`, `metadata`, `allowed-tools`, …). Other files in a skill folder are
+  shown read-only.
+- **Scripts are flat files** (no subfolders) in `global/` or `<process-id>/`, saved with mode 0755. Deleting a process deletes its script folder.
+- **Process saves replace the step list.** Steps keep their id when they are sent back with one;
+  steps left out are deleted. Referenced skills and secrets must exist (400 otherwise).
+- **Tool registry** lives in `@pm/shared` (`toolRegistry`), so the UI, API validation and the
+  engine use the same ids. `complete_step` is always on and cannot be deselected.
+- **Multi-selects** are checkbox lists rather than a combobox component; simple and enough for
+  the first version.
+- **UI verification.** Besides the API tests, the phase was checked by driving the UI in
+  headless Chromium (Playwright, outside the repo) against the Docker image.
+- **Login redirect fix.** After logging in you return to the page you came from.

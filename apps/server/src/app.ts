@@ -8,9 +8,13 @@ import { requireAuth } from './auth.ts';
 import type { Config } from './config.ts';
 import { logger } from './logger.ts';
 import { authRoutes } from './routes/auth.ts';
+import { processRoutes, scriptRoutes, skillRoutes, toolRoutes } from './routes/library.ts';
 import { secretRoutes } from './routes/secrets.ts';
 import { settingsRoutes } from './routes/settings.ts';
 import { HttpError } from './services/errors.ts';
+import { ProcessesService } from './services/processes.ts';
+import { ScriptsService } from './services/scripts.ts';
+import { SkillsService } from './services/skills.ts';
 import { SecretsService } from './services/secrets.ts';
 import { type LlmConnection, SettingsService } from './services/settings.ts';
 
@@ -22,6 +26,9 @@ export type EngineApi = {
 export type Services = {
   secrets: SecretsService;
   settings: SettingsService;
+  skills: SkillsService;
+  scripts: ScriptsService;
+  processes: ProcessesService;
 };
 
 export type AppDeps = {
@@ -34,7 +41,14 @@ export type AppDeps = {
 export function createServices(config: Config, db: Db): Services {
   const secrets = new SecretsService(db, config.masterKey);
   const settings = new SettingsService(db, secrets);
-  return { secrets, settings };
+  const skills = new SkillsService(join(config.dataDir, 'skills'));
+  // Scripts need process names for labels; processes delete their scripts.
+  const scripts: ScriptsService = new ScriptsService(
+    join(config.dataDir, 'scripts'),
+    (id): string | undefined => processes.name(id),
+  );
+  const processes: ProcessesService = new ProcessesService(db, skills, scripts);
+  return { secrets, settings, skills, scripts, processes };
 }
 
 export function createApp(deps: AppDeps) {
@@ -58,6 +72,10 @@ export function createApp(deps: AppDeps) {
   protectedApi.use(requireAuth(deps.config));
   protectedApi.route('/secrets', secretRoutes(deps));
   protectedApi.route('/settings', settingsRoutes(deps));
+  protectedApi.route('/skills', skillRoutes(deps));
+  protectedApi.route('/scripts', scriptRoutes(deps));
+  protectedApi.route('/processes', processRoutes(deps));
+  protectedApi.route('/tools', toolRoutes());
   api.route('/', protectedApi);
 
   api.all('*', (c) => c.json({ error: 'Not found' }, 404));

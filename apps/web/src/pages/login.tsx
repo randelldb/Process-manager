@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Navigate, useLocation } from 'react-router';
 import type { Me } from '@pm/shared';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,22 +11,18 @@ import { useAuth } from '@/lib/auth';
 
 export function LoginPage() {
   const { user, refresh } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
 
+  const from = (location.state as { from?: string } | null)?.from ?? '/processes';
   const login = useMutation({
     mutationFn: () => api.post<Me>('/auth/login', { username, password }),
-    onSuccess: async () => {
-      await refresh();
-      navigate((location.state as { from?: string } | null)?.from ?? '/processes', {
-        replace: true,
-      });
-    },
+    // Once the session is known, the <Navigate> below sends the user on.
+    onSuccess: () => refresh(),
   });
 
-  if (user) return <Navigate to="/processes" replace />;
+  if (user) return <Navigate to={from} replace />;
 
   function submit(e: FormEvent) {
     e.preventDefault();

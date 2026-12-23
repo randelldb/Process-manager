@@ -118,3 +118,188 @@ export const apiErrorSchema = z.object({
   details: z.unknown().optional(),
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;
+
+// ---------------------------------------------------------------------------
+// Tools
+// ---------------------------------------------------------------------------
+
+/** Stable tool ids. The engine implements them; steps reference them. */
+export const toolIds = [
+  'bash',
+  'read_file',
+  'write_file',
+  'list_files',
+  'run_script',
+  'web_search',
+  'fetch_url',
+  'read_skill',
+  'ask_human',
+  'complete_step',
+] as const;
+export type ToolId = (typeof toolIds)[number];
+export const toolIdSchema = z.enum(toolIds);
+
+export type ToolInfo = { id: ToolId; name: string; description: string; alwaysOn?: boolean };
+
+export const toolRegistry: ToolInfo[] = [
+  { id: 'bash', name: 'Bash', description: 'Run shell commands in the run workspace (sandboxed).' },
+  {
+    id: 'read_file',
+    name: 'Read file',
+    description: 'Read a file from the workspace or the scripts.',
+  },
+  { id: 'write_file', name: 'Write file', description: 'Write a file in the run workspace.' },
+  {
+    id: 'list_files',
+    name: 'List files',
+    description: 'List files in the workspace or the scripts.',
+  },
+  { id: 'run_script', name: 'Run script', description: 'Run a global or process-specific script.' },
+  { id: 'web_search', name: 'Web search', description: 'Search the web.' },
+  {
+    id: 'fetch_url',
+    name: 'Fetch URL',
+    description: 'Fetch a web page and return the readable text.',
+  },
+  {
+    id: 'read_skill',
+    name: 'Read skill',
+    description: 'Load the full content of a skill by name.',
+  },
+  {
+    id: 'ask_human',
+    name: 'Ask human',
+    description: 'Pause the run and ask the human a question.',
+  },
+  {
+    id: 'complete_step',
+    name: 'Complete step',
+    description: 'End the current step with its output. Always available.',
+    alwaysOn: true,
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Skills (Agent Skills format: /data/skills/<name>/SKILL.md)
+// ---------------------------------------------------------------------------
+
+/** Agent Skills naming rules: lowercase letters, digits and single hyphens, max 64. */
+export const skillNameSchema = z
+  .string()
+  .max(64)
+  .regex(
+    /^[a-z0-9]+(-[a-z0-9]+)*$/,
+    'Use lowercase letters, digits and hyphens, e.g. check-licence',
+  );
+
+export const skillInputSchema = z.object({
+  name: skillNameSchema,
+  description: z.string().trim().min(1, 'A description is required').max(1024),
+  /** Markdown instructions (the part after the frontmatter). */
+  body: z.string(),
+});
+export type SkillInput = z.infer<typeof skillInputSchema>;
+
+export const skillUpdateSchema = skillInputSchema.omit({ name: true });
+export type SkillUpdate = z.infer<typeof skillUpdateSchema>;
+
+export type SkillSummary = {
+  name: string;
+  description: string;
+  /** Set when the SKILL.md on disk could not be parsed. */
+  error?: string;
+};
+
+export type Skill = SkillSummary & {
+  body: string;
+  /** Other files in the skill folder, relative paths. Read-only in the UI. */
+  files: string[];
+  updatedAt: string;
+};
+
+// ---------------------------------------------------------------------------
+// Scripts (/data/scripts/global/ and /data/scripts/<process-id>/)
+// ---------------------------------------------------------------------------
+
+export const scriptFileNameSchema = z
+  .string()
+  .max(100)
+  .regex(/^[A-Za-z0-9_][A-Za-z0-9._-]*$/, 'Use letters, digits, dots, dashes and underscores');
+
+/** `global` or a process id. */
+export const scriptScopeSchema = z.union([z.literal('global'), z.uuid()]);
+export type ScriptScope = z.infer<typeof scriptScopeSchema>;
+
+export const scriptInputSchema = z.object({
+  scope: scriptScopeSchema,
+  name: scriptFileNameSchema,
+  content: z.string().max(1_000_000),
+});
+export type ScriptInput = z.infer<typeof scriptInputSchema>;
+
+export const scriptUpdateSchema = z.object({ content: z.string().max(1_000_000) });
+
+export type ScriptSummary = {
+  scope: ScriptScope;
+  /** Process name for process-specific scripts. */
+  scopeLabel: string;
+  name: string;
+  size: number;
+  updatedAt: string;
+};
+export type Script = ScriptSummary & { content: string };
+
+// ---------------------------------------------------------------------------
+// Processes and steps
+// ---------------------------------------------------------------------------
+
+export const stepInputSchema = z.object({
+  /** Existing step id; omit for a new step. */
+  id: z.uuid().optional(),
+  name: z.string().trim().min(1, 'A step needs a name').max(200),
+  instructions: z.string().max(50_000),
+  skills: z.array(skillNameSchema).max(50),
+  tools: z.array(toolIdSchema).max(toolIds.length),
+  requireHuman: z.boolean(),
+});
+export type StepInput = z.infer<typeof stepInputSchema>;
+
+export const processInputSchema = z.object({
+  name: z.string().trim().min(1, 'A process needs a name').max(200),
+  description: z.string().max(5_000),
+  enabled: z.boolean(),
+  secretIds: z.array(z.string()).max(200),
+  /** In execution order. */
+  steps: z.array(stepInputSchema).min(1, 'A process needs at least one step').max(50),
+});
+export type ProcessInput = z.infer<typeof processInputSchema>;
+
+export type Step = {
+  id: string;
+  order: number;
+  name: string;
+  instructions: string;
+  skills: string[];
+  tools: ToolId[];
+  requireHuman: boolean;
+};
+
+export type ProcessSummary = {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  stepCount: number;
+  updatedAt: string;
+};
+
+export type Process = {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  secretIds: string[];
+  steps: Step[];
+  createdAt: string;
+  updatedAt: string;
+};
