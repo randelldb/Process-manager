@@ -1,0 +1,12 @@
+name: A request for new software is answered
+email:
+  from: sam@example.com
+  subject: Drawboard
+  text: Hi, may I start using Drawboard for my drawings?
+model:
+  handle_request:
+    - open_skills: [new-software]
+      output: { text: We received your request for Drawboard by Example Drawing Ltd. }
+expect:
+  path: [handle_request, send_reply, closed]
+  outcome: answered

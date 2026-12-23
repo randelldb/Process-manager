@@ -1,0 +1,23 @@
+name: A complete request gets a decision
+email:
+  from: sam@example.com
+  subject: Drawboard
+  text: May the three of us use Drawboard for drawing?
+model:
+  extract_request:
+    - output: { software_name: Drawboard, supplier: null, purpose: Drawing, number_of_users: 3, missing: [] }
+scripts:
+  check_catalogue:
+    - { status: unknown }
+events:
+  - decide: approved
+expect:
+  path:
+    - extract_request
+    - is_request_complete
+    - check_catalogue
+    - is_already_approved
+    - ask_decision
+    - send_decision
+    - closed_decided
+  outcome: decided

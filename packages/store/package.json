@@ -1,0 +1,14 @@
+{
+  "name": "@process-manager/store",
+  "private": true,
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@process-manager/engine": "^0.1.0",
+    "@process-manager/flow": "^0.1.0",
+    "pg": "^8.23.1",
+    "pg-boss": "^12.43.0"
+  }
+}

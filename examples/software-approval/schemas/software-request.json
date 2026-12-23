@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "properties": {
+    "software_name": { "type": ["string", "null"] },
+    "supplier": { "type": ["string", "null"] },
+    "purpose": { "type": ["string", "null"] },
+    "number_of_users": { "type": ["integer", "null"], "minimum": 1 },
+    "missing": {
+      "type": "array",
+      "items": { "enum": ["software_name", "purpose", "number_of_users"] },
+      "uniqueItems": true
+    }
+  },
+  "required": ["software_name", "supplier", "purpose", "number_of_users", "missing"],
+  "additionalProperties": false
+}

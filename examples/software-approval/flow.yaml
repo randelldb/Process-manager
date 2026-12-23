@@ -1,0 +1,108 @@
+key: software-approval
+name: Software approval
+trigger:
+  type: email
+  description: >
+    Someone asks for permission to install, buy or start using
+    a piece of software or an online service.
+  not_for:
+    - Reports that existing software is broken
+    - Sales offers from suppliers
+    - Invoices for software already in use
+  rules:
+    - to: software@example.com
+limits:
+  max_step_visits: 30
+  max_model_tokens: 100000
+
+start: extract_request
+steps:
+  extract_request:
+    type: agent
+    skill_choice: all
+    skills: [skills/read-software-request]
+    tools: []
+    input:
+      email: $.trigger.email
+      replies: $.replies
+    output_schema: schemas/software-request.json
+    next: is_request_complete
+
+  is_request_complete:
+    type: branch
+    when:
+      - if: { path: $.steps.extract_request.output.missing, op: is_empty }
+        next: check_catalogue
+      - if: { path: $.visits.ask_requester, op: gte, value: 2 }
+        next: hand_to_operator
+    else: ask_requester
+
+  ask_requester:
+    type: action
+    action: email.reply
+    input:
+      template: templates/missing-information.md
+      missing: $.steps.extract_request.output.missing
+    next: wait_for_requester
+
+  wait_for_requester:
+    type: wait
+    for: email_reply
+    from: $.trigger.email.from
+    timeout: P5D
+    next: extract_request
+    on_timeout: closed_no_answer
+
+  check_catalogue:
+    type: script
+    run: scripts/check_catalogue.py
+    input:
+      software: $.steps.extract_request.output.software_name
+    secrets: [CATALOGUE_TOKEN]
+    network: [catalogue.example.com]
+    timeout: PT30S
+    retry_safe: true
+    output_schema: schemas/catalogue-result.json
+    next: is_already_approved
+
+  is_already_approved:
+    type: branch
+    when:
+      - if: { path: $.steps.check_catalogue.output.status, op: eq, value: approved }
+        next: send_already_approved
+    else: ask_decision
+
+  send_already_approved:
+    type: action
+    action: email.reply
+    input:
+      template: templates/already-approved.md
+      software: $.steps.extract_request.output.software_name
+    next: closed_already_approved
+
+  ask_decision:
+    type: approval
+    assignees: software-approvers
+    show:
+      request: $.steps.extract_request.output
+      catalogue: $.steps.check_catalogue.output
+    options: [approved, rejected]
+    timeout: P10D
+    next: send_decision
+    on_timeout: hand_to_operator
+
+  send_decision:
+    type: action
+    action: email.reply
+    input:
+      template: templates/decision.md
+      decision: $.steps.ask_decision.output
+    next: closed_decided
+
+  hand_to_operator:
+    type: handoff
+    reason: The flow could not finish by itself.
+
+  closed_already_approved: { type: end, outcome: already_approved }
+  closed_decided: { type: end, outcome: decided }
+  closed_no_answer: { type: end, outcome: no_answer }
