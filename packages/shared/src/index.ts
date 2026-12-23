@@ -459,3 +459,29 @@ export type InboundMessageView = {
 };
 
 export const startInboundInputSchema = z.object({ processId: z.uuid() });
+
+// ---------------------------------------------------------------------------
+// Assistant
+// ---------------------------------------------------------------------------
+
+export const assistantMessageInputSchema = z.object({ text: z.string().trim().min(1).max(20_000) });
+
+/** Something the assistant created or changed, shown in the chat with a link. */
+export type AssistantChange = {
+  kind: 'skill' | 'script' | 'process' | 'memory';
+  action: 'created' | 'updated';
+  label: string;
+  link?: string;
+};
+
+export type AssistantSession = { id: string; title: string; startedAt: string; updatedAt: string };
+
+export type AssistantMessageView = {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  tools: { toolCallId: string; name: string; args: unknown; result?: unknown }[];
+  changes: AssistantChange[];
+  error?: string;
+  createdAt: string;
+};

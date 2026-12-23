@@ -4,10 +4,12 @@
  * (in practice: agent.ts and model.ts).
  */
 import { testConnection, type LlmConnection } from './model.ts';
+import { streamTurn } from './agent.ts';
 import { routeMessage } from './router.ts';
 import { RunEngine, type RunHost } from './runner.ts';
 
 export type { LlmConnection };
+export type { ChatMessage, StreamEvent, TurnTool } from './agent.ts';
 export type { ProcessSnapshot, RunEventRecord, RunHost, RunPush } from './runner.ts';
 export { RunEngine } from './runner.ts';
 export type { RoutableMessage, RoutableProcess, RoutingDecision } from './router.ts';
@@ -22,9 +24,11 @@ export {
 export type Engine = {
   testConnection(connection: LlmConnection): Promise<string>;
   routeMessage: typeof routeMessage;
+  /** One streamed assistant turn with the given tools. */
+  chat: typeof streamTurn;
   runs: RunEngine;
 };
 
 export function createEngine(host: RunHost): Engine {
-  return { testConnection, routeMessage, runs: new RunEngine(host) };
+  return { testConnection, routeMessage, chat: streamTurn, runs: new RunEngine(host) };
 }

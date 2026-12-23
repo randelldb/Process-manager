@@ -170,3 +170,26 @@ that deviate from them. Newest at the bottom of each phase.
 - **Manual start** of an `unrecognized` (or `dismissed`) message links the run to the message.
 - **IMAP test.** `apps/server/src/mail.imap.test.ts` runs against GreenMail when `PM_IMAP_TESTS=1`
   (see the file for the `docker run` command).
+
+## Phase 6
+
+- **Assistant turns are streamed** with Mastra `agent.stream` (`streamTurn` in `agent.ts`). The
+  HTTP endpoint `POST /api/assistant/sessions/:id/messages` answers with server-sent events
+  (`text`, `tool_call`, `tool_result`, `change`, `error`, `done`); the browser reads them with
+  `fetch` (EventSource only supports GET).
+- **History.** Each assistant message stores the visible text, tool calls, changes and the raw
+  model messages of that turn; later turns in the same chat replay those. A new chat starts empty
+  apart from the memory index. Chats are identified by a client-generated UUID.
+- **Tools use the same services** as the API (`SkillsService`, `ScriptsService`,
+  `ProcessesService`), so validation is identical. Validation errors are returned to the model so
+  it can correct itself. Processes are created with secret _names_; values are never available.
+  The assistant has no tools to start runs, run commands or read secret values.
+- **Memory.** Markdown files in `/data/memory/` (lowercase relative paths ending in `.md`), indexed
+  in an FTS5 table (`memory_fts`, porter stemming) that is rebuilt from the files on startup and
+  updated on each write. `memory/index.md` is created with a short description of the system on
+  first start and loaded into every chat (cut at 6,000 characters). Tools: `memory_search`,
+  `memory_read` (added, so the assistant can read a whole file) and `memory_write`
+  (append or replace).
+- **Changes** made by the assistant are shown as cards with a link to the created or changed
+  skill, script or process (memory updates are shown without a link).
+- **One reply at a time per chat** (409 while the assistant is still answering).

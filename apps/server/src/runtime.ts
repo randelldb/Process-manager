@@ -4,6 +4,8 @@ import { createEngine, type Engine, Sandbox } from '@pm/engine';
 import { createApp, createServices } from './app.ts';
 import { RunBus } from './bus.ts';
 import type { Config } from './config.ts';
+import { AssistantService } from './assistant/assistant.ts';
+import { MemoryService } from './assistant/memory.ts';
 import { logger } from './logger.ts';
 import { imapConnector, type MailboxConnector, MailManager } from './mail/listener.ts';
 import { Worker } from './worker.ts';
@@ -57,6 +59,8 @@ export function createRuntime(
     inbound: () => services.inbound,
     connector: opts.mailConnector ?? imapConnector,
   });
+  const memory = new MemoryService(db, join(config.dataDir, 'memory'));
+  const assistant = new AssistantService(db, services, memory, engine);
   const app = createApp({
     config,
     db,
@@ -64,9 +68,10 @@ export function createRuntime(
     engine,
     bus,
     mail,
+    assistant,
     onRunQueued: () => worker.kick(),
   });
-  return { db, bus, services, engine, worker, app, sandbox, mail };
+  return { db, bus, services, engine, worker, app, sandbox, mail, memory, assistant };
 }
 
 export type Runtime = ReturnType<typeof createRuntime>;

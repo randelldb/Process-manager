@@ -173,3 +173,89 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     finishReason: r.finishReason ?? 'unknown',
   };
 }
+
+export type StreamEvent =
+  | { type: 'text'; delta: string }
+  | { type: 'tool_call'; toolCallId: string; toolName: string; args: unknown }
+  | { type: 'tool_result'; toolCallId: string; toolName: string; result: unknown };
+
+/**
+ * A streamed agent turn (for the assistant chat): text arrives as deltas, tools run as the model
+ * calls them. Returns the new messages to append to the conversation.
+ */
+export async function streamTurn(input: {
+  connection: LlmConnection;
+  system: string;
+  messages: ChatMessage[];
+  tools: Record<string, TurnTool>;
+  maxSteps: number;
+  signal: AbortSignal;
+  onEvent: (event: StreamEvent) => void;
+}): Promise<{ messages: ChatMessage[]; text: string; inputTokens: number; outputTokens: number }> {
+  const agent = new Agent({
+    id: 'assistant',
+    name: 'assistant',
+    instructions: input.system,
+    model: createModel(input.connection),
+    tools: Object.fromEntries(
+      Object.entries(input.tools).map(([id, t]) => [
+        id,
+        createTool({
+          id,
+          description: t.description,
+          inputSchema: t.input,
+          execute: async (args: unknown, ctx: { agent?: { toolCallId?: string } }) =>
+            t.execute!(args, { toolCallId: ctx?.agent?.toolCallId ?? '' }),
+        }),
+      ]),
+    ),
+  });
+  const out = await agent.stream(
+    input.messages as never,
+    {
+      maxSteps: input.maxSteps,
+      abortSignal: input.signal,
+    } as never,
+  );
+  const stream = out as unknown as {
+    fullStream: AsyncIterable<{ type: string; payload?: Record<string, unknown> }>;
+    getFullOutput(): Promise<{
+      response?: { messages?: ChatMessage[] };
+      text?: string;
+      totalUsage?: { inputTokens?: number; outputTokens?: number };
+      error?: unknown;
+    }>;
+  };
+  for await (const chunk of stream.fullStream) {
+    const p = chunk.payload ?? {};
+    if (chunk.type === 'text-delta') input.onEvent({ type: 'text', delta: String(p.text ?? '') });
+    else if (chunk.type === 'tool-call') {
+      input.onEvent({
+        type: 'tool_call',
+        toolCallId: String(p.toolCallId),
+        toolName: String(p.toolName),
+        args: p.args,
+      });
+    } else if (chunk.type === 'tool-result' || chunk.type === 'tool-error') {
+      input.onEvent({
+        type: 'tool_result',
+        toolCallId: String(p.toolCallId),
+        toolName: String(p.toolName),
+        result: chunk.type === 'tool-error' ? { error: String(p.error) } : p.result,
+      });
+    } else if (chunk.type === 'error') {
+      const e = p.error;
+      throw e instanceof Error ? e : new Error(String((e as { message?: string })?.message ?? e));
+    }
+  }
+  const full = await stream.getFullOutput();
+  if (full.error) throw full.error instanceof Error ? full.error : new Error(String(full.error));
+  return {
+    messages: (full.response?.messages ?? []).filter(
+      (m) => !(m.role === 'tool' && Array.isArray(m.content) && m.content.length === 0),
+    ),
+    text: full.text ?? '',
+    inputTokens: full.totalUsage?.inputTokens ?? 0,
+    outputTokens: full.totalUsage?.outputTokens ?? 0,
+  };
+}

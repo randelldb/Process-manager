@@ -11,6 +11,8 @@ import type { Config } from './config.ts';
 import { logger } from './logger.ts';
 import { authRoutes } from './routes/auth.ts';
 import { processRoutes, scriptRoutes, skillRoutes, toolRoutes } from './routes/library.ts';
+import type { AssistantService } from './assistant/assistant.ts';
+import { assistantRoutes } from './routes/assistant.ts';
 import { humanRoutes } from './routes/human.ts';
 import { inboundRoutes, triggerRoutes } from './routes/mail.ts';
 import { InboundService, type Router } from './mail/inbound.ts';
@@ -53,6 +55,7 @@ export type AppDeps = {
   onRunQueued: (runId: string) => void;
   /** Restarts mail listeners after trigger changes. */
   mail: { reload(): Promise<void> };
+  assistant: AssistantService;
 };
 
 export type ServiceHooks = {
@@ -115,6 +118,7 @@ export function createApp(deps: AppDeps) {
   protectedApi.route('/human-requests', humanRoutes(deps));
   protectedApi.route('/triggers', triggerRoutes(deps));
   protectedApi.route('/inbound', inboundRoutes(deps));
+  protectedApi.route('/assistant', assistantRoutes(deps));
   protectedApi.route('/tools', toolRoutes());
   api.route('/', protectedApi);
 

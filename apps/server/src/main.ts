@@ -7,6 +7,7 @@ async function main() {
   const config = loadConfig();
   const runtime = createRuntime(config);
   logger.info({ dbFile: config.dbFile }, 'Database ready');
+  await runtime.memory.init();
   runtime.worker.start();
   await runtime.mail.reload();
 

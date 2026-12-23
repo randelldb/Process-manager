@@ -38,6 +38,7 @@ export function testApp(engine: Partial<EngineApi> = {}) {
     bus: new RunBus(),
     onRunQueued: () => {},
     mail: { reload: async () => {} },
+    assistant: undefined as never,
   });
   return { app, config, db, services };
 }

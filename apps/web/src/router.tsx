@@ -34,6 +34,7 @@ export const router = createBrowserRouter([
       { path: 'runs/:id', element: <RunDetailPage /> },
       { path: 'inbox', element: <InboxPage /> },
       { path: 'assistant', element: <AssistantPage /> },
+      { path: 'assistant/:sessionId', element: <AssistantPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <Navigate to="/processes" replace /> },
     ],
