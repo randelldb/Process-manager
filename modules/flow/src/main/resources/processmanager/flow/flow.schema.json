@@ -1,0 +1,242 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The content of flow.yaml",
+  "type": "object",
+  "properties": {
+    "key": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$" },
+    "name": { "$ref": "#/$defs/text" },
+    "trigger": { "$ref": "#/$defs/trigger" },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "max_step_visits": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "max_model_tokens": { "type": "integer", "minimum": 1, "maximum": 1000000000 }
+      },
+      "additionalProperties": false
+    },
+    "start": { "$ref": "#/$defs/stepName" },
+    "steps": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/stepName" },
+      "additionalProperties": { "$ref": "#/$defs/step" }
+    }
+  },
+  "required": ["key", "name", "trigger", "start", "steps"],
+  "additionalProperties": false,
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "stepName": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "count": { "type": "integer", "minimum": 0, "maximum": 200 },
+    "trigger": {
+      "type": "object",
+      "properties": { "type": { "enum": ["email", "manual"] } },
+      "required": ["type", "description"],
+      "if": { "properties": { "type": { "const": "email" } } },
+      "then": {
+        "properties": {
+          "type": true,
+          "description": { "$ref": "#/$defs/text" },
+          "not_for": { "type": "array", "items": { "type": "string" } },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": { "to": { "type": "string" }, "mailbox": { "type": "string" } },
+              "minProperties": 1,
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "else": {
+        "properties": { "type": true, "description": { "$ref": "#/$defs/text" }, "input_schema": { "type": "string" } },
+        "additionalProperties": false
+      }
+    },
+    "step": {
+      "type": "object",
+      "properties": {
+        "type": { "enum": ["agent", "script", "action", "approval", "branch", "wait", "handoff", "end"] }
+      },
+      "required": ["type"],
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "agent" } } }, "then": { "$ref": "#/$defs/agent" } },
+        { "if": { "properties": { "type": { "const": "script" } } }, "then": { "$ref": "#/$defs/script" } },
+        { "if": { "properties": { "type": { "const": "action" } } }, "then": { "$ref": "#/$defs/action" } },
+        { "if": { "properties": { "type": { "const": "approval" } } }, "then": { "$ref": "#/$defs/approval" } },
+        { "if": { "properties": { "type": { "const": "branch" } } }, "then": { "$ref": "#/$defs/branch" } },
+        { "if": { "properties": { "type": { "const": "wait" } } }, "then": { "$ref": "#/$defs/wait" } },
+        { "if": { "properties": { "type": { "const": "handoff" } } }, "then": { "$ref": "#/$defs/handoff" } },
+        { "if": { "properties": { "type": { "const": "end" } } }, "then": { "$ref": "#/$defs/end" } }
+      ]
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "use": { "type": "string", "pattern": "^(script|mcp):[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+$" },
+          "effect": { "enum": ["read", "write"] },
+          "max_calls": { "type": "integer", "minimum": 1, "maximum": 100 }
+        },
+        "required": ["use", "effect"],
+        "if": { "properties": { "effect": { "const": "write" } } },
+        "then": { "required": ["max_calls"] },
+        "additionalProperties": false
+      }
+    },
+    "agent": {
+      "properties": {
+        "type": true,
+        "input": { "type": "object" },
+        "skill_choice": { "enum": ["by_request", "all"] },
+        "skills": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": ["string", "object"],
+            "properties": { "use": { "type": "string" }, "tools": { "$ref": "#/$defs/tools" } },
+            "required": ["use"],
+            "additionalProperties": false
+          }
+        },
+        "tools": { "$ref": "#/$defs/tools" },
+        "max_tool_calls": { "$ref": "#/$defs/count" },
+        "model": { "type": "string", "pattern": "^[^/\\s]+/\\S+$" },
+        "output_schema": { "type": "string" },
+        "next": { "$ref": "#/$defs/stepName" },
+        "on_no_skill": { "$ref": "#/$defs/stepName" }
+      },
+      "required": ["input", "skills", "output_schema", "next"],
+      "additionalProperties": false
+    },
+    "script": {
+      "properties": {
+        "type": true,
+        "run": { "type": "string" },
+        "input": { "type": "object" },
+        "secrets": { "type": "array", "items": { "type": "string" } },
+        "network": { "type": "array", "items": { "type": "string" } },
+        "timeout": { "type": "string" },
+        "retry_safe": { "type": "boolean" },
+        "output_schema": { "type": "string" },
+        "next": { "$ref": "#/$defs/stepName" }
+      },
+      "required": ["run", "next"],
+      "additionalProperties": false
+    },
+    "action": {
+      "properties": {
+        "type": true,
+        "action": { "type": "string", "pattern": "^[a-z0-9_-]+\\.[a-z0-9_]+$" },
+        "input": { "type": "object" },
+        "timeout": { "type": "string" },
+        "retry_safe": { "type": "boolean" },
+        "output_schema": { "type": "string" },
+        "next": { "$ref": "#/$defs/stepName" }
+      },
+      "required": ["action", "next"],
+      "additionalProperties": false
+    },
+    "approval": {
+      "properties": {
+        "type": true,
+        "assignees": { "type": ["string", "array"], "minLength": 1, "minItems": 1, "items": { "$ref": "#/$defs/text" } },
+        "show": { "type": "object" },
+        "options": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/text" } },
+        "timeout": { "type": "string" },
+        "next": { "$ref": "#/$defs/stepName" },
+        "on_timeout": { "$ref": "#/$defs/stepName" }
+      },
+      "required": ["assignees", "options", "next"],
+      "dependentRequired": { "timeout": ["on_timeout"], "on_timeout": ["timeout"] },
+      "additionalProperties": false
+    },
+    "branch": {
+      "properties": {
+        "type": true,
+        "when": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": { "if": { "$ref": "#/$defs/condition" }, "next": { "$ref": "#/$defs/stepName" } },
+            "required": ["if", "next"],
+            "additionalProperties": false
+          }
+        },
+        "else": { "$ref": "#/$defs/stepName" }
+      },
+      "required": ["when", "else"],
+      "additionalProperties": false
+    },
+    "condition": {
+      "type": "object",
+      "properties": {
+        "path": { "type": "string", "pattern": "^\\$\\." },
+        "op": { "enum": ["eq", "neq", "in", "gt", "gte", "lt", "lte", "is_empty", "not_empty"] },
+        "value": true
+      },
+      "required": ["path", "op"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "op": { "enum": ["is_empty", "not_empty"] } } },
+          "then": { "properties": { "value": false } },
+          "else": { "required": ["value"] }
+        },
+        {
+          "if": { "properties": { "op": { "const": "in" } } },
+          "then": { "properties": { "value": { "type": "array" } } }
+        },
+        {
+          "if": { "properties": { "op": { "enum": ["gt", "gte", "lt", "lte"] } } },
+          "then": { "properties": { "value": { "type": "number" } } }
+        }
+      ]
+    },
+    "wait": {
+      "properties": { "for": { "enum": ["email_reply", "connection_event"] } },
+      "required": ["for", "timeout", "next", "on_timeout"],
+      "if": { "properties": { "for": { "const": "email_reply" } } },
+      "then": {
+        "properties": {
+          "type": true,
+          "for": true,
+          "from": { "const": "$.trigger.email.from" },
+          "timeout": { "type": "string" },
+          "next": { "$ref": "#/$defs/stepName" },
+          "on_timeout": { "$ref": "#/$defs/stepName" }
+        },
+        "required": ["from"],
+        "additionalProperties": false
+      },
+      "else": {
+        "properties": {
+          "type": true,
+          "for": true,
+          "connection": { "$ref": "#/$defs/text" },
+          "correlation": { "$ref": "#/$defs/text" },
+          "output_schema": { "type": "string" },
+          "timeout": { "type": "string" },
+          "next": { "$ref": "#/$defs/stepName" },
+          "on_timeout": { "$ref": "#/$defs/stepName" }
+        },
+        "required": ["connection", "correlation", "output_schema"],
+        "additionalProperties": false
+      }
+    },
+    "handoff": {
+      "properties": { "type": true, "reason": { "$ref": "#/$defs/text" } },
+      "required": ["reason"],
+      "additionalProperties": false
+    },
+    "end": {
+      "properties": { "type": true, "outcome": { "$ref": "#/$defs/text" } },
+      "required": ["outcome"],
+      "additionalProperties": false
+    }
+  }
+}

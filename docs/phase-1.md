@@ -1,17 +1,23 @@
 # Phase 1: the engine
 
-This phase has the flow format, validation, database and engine, including approvals. Mail, model, scripts and other
-connections are fakes in the tests and the demo.
+This phase has the flow format, validation, database and engine, including approvals, and the layer that calls a language
+model. Mail, model answers, scripts and other connections are fakes in the tests and the demo.
 
 ## The checks
 
-Each check of the handover plan is a group of tests in [`tests/phase-1.test.ts`](../tests/phase-1.test.ts).
-[`tests/rules.test.ts`](../tests/rules.test.ts) covers the rules that the app must never break, as far as this phase
-builds them.
+Each check of the handover plan is a group of tests in [`PhaseOneTest`](../apps/worker/src/test/kotlin/processmanager/worker/PhaseOneTest.kt).
+[`RulesTest`](../apps/worker/src/test/kotlin/processmanager/worker/RulesTest.kt) covers the rules that the app must never break, as far as this phase builds them.
 
 The restart check stops the worker just before and just after every call to the database or the outside world, one
-moment at a time. It then lets a new worker finish the run, and counts the emails. `tests/worker.test.ts` does the same
-to a real process with `kill -9`, in the middle of sending an email.
+moment at a time. It then lets a new worker finish the run, and counts the emails.
+[`WorkerProcessTest`](../apps/worker/src/test/kotlin/processmanager/worker/WorkerProcessTest.kt) does the same to a real process with `kill -9`, in the middle of
+sending an email.
+
+## The queue is the run table
+
+There is no queue library. A worker claims a run that is ready with `FOR UPDATE SKIP LOCKED`, and gets it for a short
+time that it keeps extending (a lease). When a worker dies, its lease passes and another worker takes the run. A worker
+that lost its lease can save nothing more. The same poll finds waits whose deadline has passed.
 
 ## How a restart repeats nothing
 
@@ -24,6 +30,18 @@ to a real process with `kill -9`, in the middle of sending an email.
 
 A mail connector must therefore be able to find a sent email by its key. Without that, a badly timed restart hands the
 run to a person.
+
+## Spring AI only calls the model
+
+`modules/model` calls Spring AI's `ChatModel`, not `ChatClient`, because `ChatClient` can run tools by itself. The engine
+decides which tools a step may use, records each call and runs it. Spring AI keeps no conversation and picks no model:
+every call names its model and contains only what the step gives it.
+
+Phase 2 connects the first provider, and must look at three things:
+
+- Structured output of the provider itself. For now the schema is part of the instructions, and the engine checks the answer.
+- Retries. The engine repeats a failed call, so the client of the provider must not.
+- Models that think between tool calls. Their thinking is not kept in the transcript, and some providers want it back.
 
 ## Where the plan was unclear
 
