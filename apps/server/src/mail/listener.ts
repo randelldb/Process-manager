@@ -20,6 +20,42 @@ export type MailboxConnector = (
   password: string,
 ) => Promise<MailboxSession>;
 
+type ImapErrorFields = Error & {
+  code?: string;
+  responseText?: string;
+  serverResponseCode?: string;
+  authenticationFailed?: boolean;
+  response?: string;
+};
+
+/**
+ * imapflow reports most server refusals as a bare "Command failed"; the useful part (the server's
+ * answer, or a network error code) is in extra fields. Turns that into a message a human can act
+ * on. Never includes the password.
+ */
+export function describeImapError(err: unknown, stage?: string): string {
+  if (!(err instanceof Error)) return String(err);
+  const e = err as ImapErrorFields;
+  const server = (e.responseText ?? '').trim();
+  let message: string;
+  if (e.authenticationFailed) {
+    message = `Login failed${server ? `: ${server}` : ''}. Check the username and password (many providers need an app password, and Microsoft 365 no longer allows password login over IMAP).`;
+  } else if (e.code === 'ENOTFOUND' || e.code === 'EAI_AGAIN') {
+    message = `Host not found (${e.code}). Check the IMAP host.`;
+  } else if (e.code === 'ECONNREFUSED' || e.code === 'ETIMEDOUT' || e.code === 'ECONNRESET') {
+    message = `Cannot reach the server (${e.code}). Check host, port and TLS.`;
+  } else if (server) {
+    message = `${e.message}: ${server}`;
+  } else if (e.code && !e.message.includes(e.code)) {
+    message = `${e.message} (${e.code})`;
+  } else {
+    message = e.message;
+  }
+  if (e.serverResponseCode && !message.includes(e.serverResponseCode))
+    message += ` [${e.serverResponseCode}]`;
+  return stage ? `${stage}: ${message}` : message;
+}
+
 export const imapConnector: MailboxConnector = async (trigger, password) => {
   const client = new ImapFlow({
     host: trigger.config.host,
@@ -33,12 +69,18 @@ export const imapConnector: MailboxConnector = async (trigger, password) => {
   let lastError: Error | undefined;
   client.on('error', (err: Error) => {
     lastError = err;
-    logger.warn({ triggerId: trigger.id, err: err.message }, 'IMAP error');
+    logger.warn({ triggerId: trigger.id, err: describeImapError(err) }, 'IMAP error');
   });
-  await client.connect();
+  try {
+    await client.connect();
+  } catch (err) {
+    throw new Error(describeImapError(err, 'Connect'), { cause: err });
+  }
   return {
     async open(folder) {
-      const box = await client.mailboxOpen(folder);
+      const box = await client.mailboxOpen(folder).catch((err: unknown) => {
+        throw new Error(describeImapError(err, `Open folder "${folder}"`), { cause: err });
+      });
       return { uidValidity: String(box.uidValidity), uidNext: Number(box.uidNext) };
     },
     async unseenUids(sinceUid) {

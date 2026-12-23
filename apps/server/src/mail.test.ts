@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDatabase } from '@pm/db';
 import type { InboundMessageView } from '@pm/shared';
 import { startFakeLlm, type FakeRequest } from '../../../packages/engine/src/testing/fake-llm.ts';
-import type { MailboxConnector, MailboxSession } from './mail/listener.ts';
+import { describeImapError, type MailboxConnector, type MailboxSession } from './mail/listener.ts';
 import { createRuntime } from './runtime.ts';
 import { senderAllowed } from './services/triggers.ts';
 import { jsonRequest, testConfig } from './test/helpers.ts';
@@ -256,5 +256,30 @@ describe('e-mail trigger', () => {
       messages().find((m) => m.subject.includes('Zoom') && m.status === 'routed'),
     );
     await rt.mail.stopAll();
+  });
+});
+
+describe('describeImapError', () => {
+  const imapError = (fields: Record<string, unknown>) =>
+    Object.assign(new Error('Command failed'), fields);
+
+  it('explains failed logins with the server answer', () => {
+    const msg = describeImapError(
+      imapError({ authenticationFailed: true, responseText: 'Invalid credentials (Failure)' }),
+      'Connect',
+    );
+    expect(msg).toContain('Connect: Login failed: Invalid credentials (Failure)');
+    expect(msg).toContain('app password');
+  });
+
+  it('includes the server text for other refusals', () => {
+    expect(
+      describeImapError(imapError({ responseText: 'Mailbox does not exist' }), 'Open folder "X"'),
+    ).toBe('Open folder "X": Command failed: Mailbox does not exist');
+  });
+
+  it('explains network errors', () => {
+    expect(describeImapError(imapError({ code: 'ENOTFOUND' }))).toContain('Host not found');
+    expect(describeImapError(imapError({ code: 'ECONNREFUSED' }))).toContain('Cannot reach');
   });
 });
