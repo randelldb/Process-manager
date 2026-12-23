@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { api, errorText } from '@/lib/api';
 
@@ -217,54 +218,81 @@ function SystemPromptCard({ settings }: { settings: Settings }) {
 }
 
 function WebSearchCard({ settings }: { settings: Settings }) {
+  const [keyless, setKeyless] = useState(settings.webSearch.keyless);
   const [provider, setProvider] = useState(settings.webSearch.provider);
   const [apiKey, setApiKey] = useState('');
   const save = useSave('/settings/web-search');
+  const ownProviderMissingKey = !keyless && !settings.webSearch.hasApiKey && !apiKey;
   return (
     <Card>
       <CardHeader>
         <CardTitle>Web search</CardTitle>
         <CardDescription>Used by the web_search tool.</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4 sm:grid-cols-2">
-        <Field label="Provider">
-          <Select value={provider} onValueChange={(v) => setProvider(v as typeof provider)}>
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="tavily">Tavily</SelectItem>
-              <SelectItem value="brave">Brave Search</SelectItem>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field
-          label="API key"
-          hint={
-            settings.webSearch.hasApiKey
-              ? 'A key is stored. Leave empty to keep it.'
-              : 'No key stored yet.'
-          }
-        >
-          <Input
-            type="password"
-            autoComplete="off"
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
+      <CardContent className="flex flex-col gap-4">
+        <div className="flex items-start gap-3 rounded-lg border p-3">
+          <Switch
+            id="keyless-ring"
+            checked={keyless}
+            onCheckedChange={setKeyless}
+            className="mt-0.5"
           />
-        </Field>
-        <div className="sm:col-span-2">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="keyless-ring">Keyless ring (free, no API key)</Label>
+            <p className="text-sm text-muted-foreground">
+              Rotates over the free tiers of Exa, Parallel, Firecrawl and Keenable. When one is rate
+              limited or unavailable, the search moves on to the next. Free tiers have no
+              guarantees; for dependable search, turn this off and use your own provider.
+            </p>
+          </div>
+        </div>
+        {keyless ? null : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Provider">
+              <Select value={provider} onValueChange={(v) => setProvider(v as typeof provider)}>
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tavily">Tavily</SelectItem>
+                  <SelectItem value="brave">Brave Search</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field
+              label="API key"
+              hint={
+                settings.webSearch.hasApiKey
+                  ? 'A key is stored. Leave empty to keep it.'
+                  : 'No key stored yet. Without a key, web search is off.'
+              }
+            >
+              <Input
+                type="password"
+                autoComplete="off"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+              />
+            </Field>
+          </div>
+        )}
+        <div className="flex items-center gap-3">
           <Button
             disabled={save.isPending}
             onClick={() =>
               save.mutate(
-                { provider, apiKey: apiKey || undefined },
+                { keyless, provider, apiKey: apiKey || undefined },
                 { onSuccess: () => setApiKey('') },
               )
             }
           >
             Save
           </Button>
+          {ownProviderMissingKey ? (
+            <span className="text-sm text-amber-600 dark:text-amber-400">
+              Enter an API key, or web search will not work.
+            </span>
+          ) : null}
         </div>
       </CardContent>
     </Card>

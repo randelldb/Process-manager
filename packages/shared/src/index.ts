@@ -72,12 +72,16 @@ export const webSearchProviderSchema = z.enum(['tavily', 'brave']);
 export type WebSearchProvider = z.infer<typeof webSearchProviderSchema>;
 
 export const webSearchSettingsSchema = z.object({
+  /** True: the keyless ring of free providers (Exa, Parallel, Firecrawl, Keenable). */
+  keyless: z.boolean(),
+  /** The own provider, used when `keyless` is false. */
   provider: webSearchProviderSchema,
   hasApiKey: z.boolean(),
 });
 export type WebSearchSettings = z.infer<typeof webSearchSettingsSchema>;
 
 export const updateWebSearchSettingsInputSchema = z.object({
+  keyless: z.boolean(),
   provider: webSearchProviderSchema,
   apiKey: z.string().min(1).optional(),
 });

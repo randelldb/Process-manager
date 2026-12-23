@@ -8,6 +8,7 @@ import type {
   UpdateWebSearchSettingsInput,
   WebSearchSettings,
 } from '@pm/shared';
+import type { WebSearchConnection } from '@pm/engine';
 import type { SecretsService } from './secrets.ts';
 
 export const LLM_API_KEY_SECRET = 'system:llm_api_key';
@@ -22,7 +23,8 @@ Rules:
 - When a step is finished, call complete_step with a clear, self-contained result.`;
 
 type StoredLlm = Omit<LlmSettings, 'hasApiKey'>;
-type StoredWebSearch = Omit<WebSearchSettings, 'hasApiKey'>;
+/** `keyless` is unset for installations from before the keyless ring. */
+type StoredWebSearch = Omit<WebSearchSettings, 'hasApiKey' | 'keyless'> & { keyless?: boolean };
 
 const defaults = {
   llm: { baseUrl: '', model: '', inputPricePerMillion: 0, outputPricePerMillion: 0 } as StoredLlm,
@@ -84,21 +86,24 @@ export class SettingsService {
   }
 
   getWebSearch(): WebSearchSettings {
-    return {
-      ...this.read('webSearch'),
-      hasApiKey: this.secrets.hasSystem(WEB_SEARCH_API_KEY_SECRET),
-    };
+    const stored = this.read('webSearch');
+    const hasApiKey = this.secrets.hasSystem(WEB_SEARCH_API_KEY_SECRET);
+    // Not chosen yet: keep an existing own provider (with key), otherwise use the keyless ring.
+    return { keyless: stored.keyless ?? !hasApiKey, provider: stored.provider, hasApiKey };
   }
 
   updateWebSearch(input: UpdateWebSearchSettingsInput): WebSearchSettings {
-    this.write('webSearch', { provider: input.provider });
+    this.write('webSearch', { keyless: input.keyless, provider: input.provider });
     if (input.apiKey) this.secrets.setSystem(WEB_SEARCH_API_KEY_SECRET, input.apiKey);
     return this.getWebSearch();
   }
 
-  webSearchConnection(): { provider: WebSearchSettings['provider']; apiKey: string } | undefined {
+  /** What the web_search tool uses. Internal only; contains the API key. */
+  webSearchConnection(): WebSearchConnection | undefined {
+    const current = this.getWebSearch();
+    if (current.keyless) return { mode: 'keyless' };
     const apiKey = this.secrets.revealSystem(WEB_SEARCH_API_KEY_SECRET);
-    return apiKey ? { provider: this.read('webSearch').provider, apiKey } : undefined;
+    return apiKey ? { mode: 'provider', provider: current.provider, apiKey } : undefined;
   }
 
   getLimits(): RunLimits {

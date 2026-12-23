@@ -250,3 +250,21 @@ that deviate from them. Newest at the bottom of each phase.
   are always appended. Editing the file can change _how_ the router decides, not make it follow
   instructions from e-mails. The page shows these fixed rules read-only.
 - An empty or missing file falls back to the default.
+
+## Keyless web search ring
+
+- `web_search` can use a **keyless ring**: the free, anonymous tiers of Exa (MCP), Parallel (MCP),
+  Firecrawl (REST without auth) and Keenable (public REST), the same endpoints Hermes Agent uses.
+  Each search starts at the next vendor (round-robin, random start per process). Rate limits,
+  refusals (401/402/403), 5xx, network errors and time-outs move the search on to the next
+  vendor; other errors (e.g. 400) stop it. When all four fail, the tool returns an error the
+  agent can see.
+- Failing over to _another vendor_ within one tool call is not an automatic retry of the run: the
+  same request is never repeated at the same vendor, and a failed run still needs a manual restart.
+- Scraping (DuckDuckGo HTML, Mojeek, public SearXNG instances) was tested first and rejected:
+  all of them answer server requests with a bot check or captcha.
+- Privacy: only the query is sent. No user or installation identifiers; Keenable gets the app
+  name `process-manager` (it requires one), Parallel a random per-process session id.
+- Settings: a switch turns the ring on or off. Off means the own provider (Tavily or Brave) with
+  an API key. Installations from before the ring that already have a key keep their provider;
+  installations without a key default to the ring.

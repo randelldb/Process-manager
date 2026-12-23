@@ -61,7 +61,7 @@ async function setup(limits = { maxToolCalls: 100, maxTokens: 1_000_000 }) {
     outputPricePerMillion: 2,
     apiKey: 'test-key',
   });
-  rt.services.settings.updateWebSearch({ provider: 'tavily', apiKey: 'tvly-test' });
+  rt.services.settings.updateWebSearch({ keyless: false, provider: 'tavily', apiKey: 'tvly-test' });
   rt.services.settings.updateLimits(limits);
   rt.worker.start();
   return rt;

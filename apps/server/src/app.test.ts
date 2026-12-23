@@ -132,6 +132,36 @@ describe('settings API', () => {
   });
 });
 
+describe('web search settings', () => {
+  it('defaults to the keyless ring, and keeps an own provider that already has a key', async () => {
+    const { app, services } = testApp();
+    const cookie = await login(app);
+    const get = async () =>
+      (await (await app.request('/api/settings', { headers: { cookie } })).json()).webSearch;
+    expect(await get()).toEqual({ keyless: true, provider: 'tavily', hasApiKey: false });
+    expect(services.settings.webSearchConnection()).toEqual({ mode: 'keyless' });
+
+    // An installation from before the ring: provider and key stored, `keyless` never set.
+    services.secrets.setSystem('system:web_search_api_key', 'tvly-old');
+    expect((await get()).keyless).toBe(false);
+    expect(services.settings.webSearchConnection()).toEqual({
+      mode: 'provider',
+      provider: 'tavily',
+      apiKey: 'tvly-old',
+    });
+
+    // Turning the ring on keeps the key for later.
+    const res = await app.request(
+      '/api/settings/web-search',
+      jsonRequest(cookie, 'PUT', { keyless: true, provider: 'brave' }),
+    );
+    const text = await res.text();
+    expect(text).not.toContain('tvly-old');
+    expect(JSON.parse(text)).toEqual({ keyless: true, provider: 'brave', hasApiKey: true });
+    expect(services.settings.webSearchConnection()).toEqual({ mode: 'keyless' });
+  });
+});
+
 describe('login throttling', () => {
   it('cannot be bypassed with X-Forwarded-For', async () => {
     const { app } = testApp();

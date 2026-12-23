@@ -6,6 +6,14 @@ import { parseHTML } from 'linkedom';
 import { z } from 'zod';
 import type { ToolId } from '@pm/shared';
 import type { Sandbox } from '../sandbox.ts';
+import {
+  KeylessRing,
+  providerSearch,
+  SearchError,
+  type WebSearchConnection,
+} from './web-search.ts';
+
+export type { WebSearchConnection } from './web-search.ts';
 
 /** An error the agent can see and handle (bad path, non-existing file, HTTP 404, ...). */
 export class ToolError extends Error {}
@@ -14,8 +22,6 @@ export type SkillSource = {
   list(): Promise<{ name: string; description: string }[]>;
   raw(name: string): Promise<string>;
 };
-
-export type WebSearchConnection = { provider: 'tavily' | 'brave'; apiKey: string };
 
 export type ToolContext = {
   runId: string;
@@ -250,50 +256,19 @@ const webSearch: ToolDef = {
     const conn = ctx.webSearch();
     if (!conn) throw new ToolError('Web search is not configured (Settings → Web search).');
     const max = input.maxResults ?? 8;
-    const signal = AbortSignal.any([ctx.signal, AbortSignal.timeout(30_000)]);
-    if (conn.provider === 'tavily') {
-      const res = await fetch('https://api.tavily.com/search', {
-        method: 'POST',
-        headers: { authorization: `Bearer ${conn.apiKey}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ query: input.query, max_results: max }),
-        signal,
-      });
-      if (!res.ok)
-        throw new ToolError(
-          `Search failed: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`,
-        );
-      const data = (await res.json()) as {
-        results?: { title: string; url: string; content: string }[];
-      };
-      return {
-        results: (data.results ?? []).map((r) => ({
-          title: r.title,
-          url: r.url,
-          snippet: r.content,
-        })),
-      };
+    try {
+      return conn.mode === 'keyless'
+        ? await keylessRing.search(input.query, max, ctx.signal)
+        : await providerSearch(conn, input.query, max, ctx.signal);
+    } catch (err) {
+      if (err instanceof SearchError) throw new ToolError(`Search failed: ${err.message}`);
+      throw err;
     }
-    const url = new URL('https://api.search.brave.com/res/v1/web/search');
-    url.searchParams.set('q', input.query);
-    url.searchParams.set('count', String(max));
-    const res = await fetch(url, {
-      headers: { 'x-subscription-token': conn.apiKey, accept: 'application/json' },
-      signal,
-    });
-    if (!res.ok)
-      throw new ToolError(`Search failed: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
-    const data = (await res.json()) as {
-      web?: { results?: { title: string; url: string; description: string }[] };
-    };
-    return {
-      results: (data.web?.results ?? []).map((r) => ({
-        title: r.title,
-        url: r.url,
-        snippet: r.description.replace(/<\/?strong>/g, ''),
-      })),
-    };
   },
 };
+
+/** One ring per process: the round-robin cursor is shared by all runs. */
+const keylessRing = new KeylessRing();
 
 export async function fetchReadable(url: string, signal: AbortSignal) {
   let parsed: URL;

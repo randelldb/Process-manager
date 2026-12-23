@@ -15,7 +15,8 @@ loop, e-mail trigger and routing, assistant, and the software approval scenario 
 ## Quick start (Docker)
 
 You need Docker with Compose, an API key for an OpenAI-compatible LLM endpoint (for example
-Mistral), and optionally an IMAP mailbox and a Tavily or Brave Search API key.
+Mistral), and optionally an IMAP mailbox. Web search works without a key (keyless ring); a
+Tavily or Brave Search key is optional.
 
 ```sh
 cp .env.example .env
@@ -35,7 +36,11 @@ already in use on your machine, pick another host port: `PM_PORT=3100 docker com
    the cost figures). Click **Test connection**; you should see a short reply.
    - Mistral: base URL `https://api.mistral.ai/v1`, model e.g. `mistral-medium-latest`.
    - Any other OpenAI-compatible endpoint works the same way. The model must support tool calls.
-2. **Web search**: Tavily or Brave Search, with an API key (used by the `web_search` tool).
+2. **Web search** (used by the `web_search` tool). Two options:
+   - **Keyless ring** (default, no API key): rotates over the free tiers of Exa, Parallel,
+     Firecrawl and Keenable. When one is rate limited or unavailable, the search moves on to the
+     next. Free tiers come without guarantees.
+   - **Your own provider**: turn the keyless ring off and enter a Tavily or Brave Search API key.
 3. **Run limits**: the maximum number of tool calls and tokens per run. A run that goes over a
    limit fails.
 4. **E-mail triggers** → **Add mailbox**: IMAP host, port (993 with TLS), username, password,
