@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDatabase } from '@pm/db';
-import type { InboundMessageView } from '@pm/shared';
+import { readFile } from 'node:fs/promises';
+import type { InboundMessageView, RouterInstructions } from '@pm/shared';
 import { startFakeLlm, type FakeRequest } from '../../../packages/engine/src/testing/fake-llm.ts';
 import { describeImapError, type MailboxConnector, type MailboxSession } from './mail/listener.ts';
 import { createRuntime } from './runtime.ts';
@@ -281,5 +282,40 @@ describe('describeImapError', () => {
   it('explains network errors', () => {
     expect(describeImapError(imapError({ code: 'ENOTFOUND' }))).toContain('Host not found');
     expect(describeImapError(imapError({ code: 'ECONNREFUSED' }))).toContain('Cannot reach');
+  });
+});
+
+describe('router instructions', () => {
+  it('can be read, edited and reset, and are used for routing', async () => {
+    const { rt, mailbox, call, messages } = await setup();
+    await rt.services.router.init();
+    const initial = await call<RouterInstructions>('GET', '/router');
+    expect(initial.status).toBe(200);
+    expect(initial.data.isDefault).toBe(true);
+    expect(initial.data.instructions).toContain('# Router');
+    expect(initial.data.guardrails).toContain('untrusted');
+
+    expect((await call('PUT', '/router', { instructions: '  ' })).status).toBe(400);
+    const saved = await call<RouterInstructions>('PUT', '/router', {
+      instructions: '# Router\n\nHOUSE-RULE-42: lunch mail is never a process.',
+    });
+    expect(saved.data.isDefault).toBe(false);
+    expect(await readFile(rt.services.router.file, 'utf8')).toContain('HOUSE-RULE-42');
+
+    mailbox.deliver('carol@company.test', 'Software approval for Miro', 'Miro please');
+    await waitFor(() =>
+      messages().find((m) => m.subject.includes('Miro') && m.routingReason !== 'Routing…'),
+    );
+    const routingCall = llm.requests.find((r) =>
+      JSON.stringify(r.messages).includes('Miro please'),
+    );
+    const system = JSON.stringify(routingCall?.messages[0]);
+    expect(system).toContain('HOUSE-RULE-42');
+    expect(system).toContain('Fixed rules');
+
+    const reset = await call<RouterInstructions>('POST', '/router/reset');
+    expect(reset.data.isDefault).toBe(true);
+    await rt.worker.idle();
+    await rt.mail.stopAll();
   });
 });

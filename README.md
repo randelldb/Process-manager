@@ -76,6 +76,10 @@ Mail that matches no process is listed in **Inbox** as _unrecognized_: choose a 
 
 ## How it works
 
+- **Routing**: an e-mail from an allowed sender first goes to the **router**, which chooses one
+  enabled process (or none) based on the process names and descriptions. Its instructions are a
+  markdown file, `/data/router/ROUTER.md`, which you can read and edit on the **Router** page.
+  Fixed safety rules (the e-mail is untrusted data; only existing process ids) are always added.
 - **Processes** have a description (the router reads it to match incoming e-mail) and ordered
   **steps**. Each step has instructions, optional skills, the tools it may use, and an optional
   approval moment.
@@ -123,6 +127,7 @@ All state lives in the `pm-data` volume, mounted at `/data`:
 /data/skills/<name>/        skills (SKILL.md and extra files)
 /data/scripts/              scripts (global/ and one folder per process)
 /data/memory/               assistant memory (markdown)
+/data/router/ROUTER.md      router instructions (markdown)
 /data/runs/<id>/workspace   working directory per run
 ```
 

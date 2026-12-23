@@ -94,6 +94,26 @@ export const systemPromptSchema = z.object({
 });
 export type SystemPromptSettings = z.infer<typeof systemPromptSchema>;
 
+// ---------------------------------------------------------------------------
+// Router instructions (/data/router/ROUTER.md)
+// ---------------------------------------------------------------------------
+
+export const routerInstructionsInputSchema = z.object({
+  instructions: z.string().trim().min(1, 'The instructions cannot be empty').max(50_000),
+});
+export type RouterInstructionsInput = z.infer<typeof routerInstructionsInputSchema>;
+
+export type RouterInstructions = {
+  /** The editable markdown (contents of ROUTER.md). */
+  instructions: string;
+  /** Fixed rules that are always added after the instructions. */
+  guardrails: string;
+  /** True when the instructions are the built-in default. */
+  isDefault: boolean;
+  /** Where the file lives inside the container. */
+  path: string;
+};
+
 export const settingsSchema = z.object({
   llm: llmSettingsSchema,
   webSearch: webSearchSettingsSchema,

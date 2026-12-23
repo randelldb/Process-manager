@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 
-/** Small, safe markdown renderer for chat text: headings, lists, code, bold, inline code, links. */
+/** Small, safe markdown renderer: headings, lists, code, bold, italic, inline code, links. */
 export function Markdown({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
   const lines = text.split('\n');
@@ -54,7 +54,7 @@ export function Markdown({ text }: { text: string }) {
 }
 
 function inline(text: string): ReactNode {
-  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g);
+  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|\[[^\]]+\]\([^)]+\))/g);
   return parts.map((p, i) => {
     if (p.startsWith('`') && p.endsWith('`'))
       return (
@@ -63,6 +63,8 @@ function inline(text: string): ReactNode {
         </code>
       );
     if (p.startsWith('**') && p.endsWith('**')) return <strong key={i}>{p.slice(2, -2)}</strong>;
+    if (p.length > 2 && p.startsWith('*') && p.endsWith('*'))
+      return <em key={i}>{p.slice(1, -1)}</em>;
     const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(p);
     if (link && /^(https?:\/\/|\/)/.test(link[2]!))
       return (

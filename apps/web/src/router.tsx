@@ -5,6 +5,7 @@ import { AssistantPage } from '@/pages/assistant';
 import { InboxPage } from '@/pages/inbox';
 import { LoginPage } from '@/pages/login';
 import { ProcessEditorPage, ProcessesPage } from '@/pages/processes';
+import { RouterPage } from '@/pages/router';
 import { RunDetailPage } from '@/pages/run-detail';
 import { RunsPage } from '@/pages/runs';
 import { ScriptEditorPage, ScriptsPage } from '@/pages/scripts';
@@ -33,6 +34,7 @@ export const router = createBrowserRouter([
       { path: 'runs', element: <RunsPage /> },
       { path: 'runs/:id', element: <RunDetailPage /> },
       { path: 'inbox', element: <InboxPage /> },
+      { path: 'router', element: <RouterPage /> },
       { path: 'assistant', element: <AssistantPage /> },
       { path: 'assistant/:sessionId', element: <AssistantPage /> },
       { path: 'settings', element: <SettingsPage /> },

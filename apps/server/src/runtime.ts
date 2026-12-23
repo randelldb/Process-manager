@@ -20,10 +20,11 @@ export function createRuntime(
   // The worker, engine and mail manager are created below; the hooks only run after startup.
   const services = createServices(config, db, {
     onRunQueued: () => worker.kick(),
-    route: (message, processes) => {
+    route: async (message, processes) => {
       const connection = services.settings.llmConnection();
       if (!connection) throw new Error('The AI provider is not configured');
-      return engine.routeMessage(connection, message, processes);
+      const instructions = await services.router.instructions();
+      return engine.routeMessage(connection, message, processes, instructions);
     },
     triggerStatus: (id) => mail.status(id),
   });

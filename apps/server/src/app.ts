@@ -18,9 +18,11 @@ import { inboundRoutes, triggerRoutes } from './routes/mail.ts';
 import { InboundService, type Router } from './mail/inbound.ts';
 import { processRunRoutes, runRoutes } from './routes/runs.ts';
 import { secretRoutes } from './routes/secrets.ts';
+import { routerRoutes } from './routes/router.ts';
 import { settingsRoutes } from './routes/settings.ts';
 import { HttpError } from './services/errors.ts';
 import { ProcessesService } from './services/processes.ts';
+import { RouterService } from './services/router.ts';
 import { RunsService } from './services/runs.ts';
 import { ScriptsService } from './services/scripts.ts';
 import { SecretsService } from './services/secrets.ts';
@@ -43,6 +45,7 @@ export type Services = {
   runs: RunsService;
   triggers: TriggersService;
   inbound: InboundService;
+  router: RouterService;
 };
 
 export type AppDeps = {
@@ -86,7 +89,8 @@ export function createServices(config: Config, db: Db, hooks: ServiceHooks = {})
     settings,
     route: hooks.route ?? (async () => ({ processId: null, reason: 'Routing is not available' })),
   });
-  return { secrets, settings, skills, scripts, processes, runs, triggers, inbound };
+  const router = new RouterService(join(config.dataDir, 'router'));
+  return { secrets, settings, skills, scripts, processes, runs, triggers, inbound, router };
 }
 
 export function createApp(deps: AppDeps) {
@@ -120,6 +124,7 @@ export function createApp(deps: AppDeps) {
   protectedApi.use(requireAuth(deps.config));
   protectedApi.route('/secrets', secretRoutes(deps));
   protectedApi.route('/settings', settingsRoutes(deps));
+  protectedApi.route('/router', routerRoutes(deps));
   protectedApi.route('/skills', skillRoutes(deps));
   protectedApi.route('/scripts', scriptRoutes(deps));
   protectedApi.route('/processes', processRunRoutes(deps));

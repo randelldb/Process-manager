@@ -13,6 +13,7 @@ export type { ChatMessage, StreamEvent, TurnTool } from './agent.ts';
 export type { ProcessSnapshot, RunEventRecord, RunHost, RunPush } from './runner.ts';
 export { RunEngine } from './runner.ts';
 export type { RoutableMessage, RoutableProcess, RoutingDecision } from './router.ts';
+export { DEFAULT_ROUTER_INSTRUCTIONS, ROUTER_GUARDRAILS } from './router.ts';
 export { Sandbox, type SandboxConfig } from './sandbox.ts';
 export {
   fetchReadable,

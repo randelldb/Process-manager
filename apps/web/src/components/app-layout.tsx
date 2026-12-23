@@ -3,6 +3,7 @@ import {
   Bot,
   FileCode2,
   Inbox,
+  Split,
   LogOut,
   Play,
   Settings,
@@ -32,6 +33,7 @@ export function AppLayout() {
     { to: '/scripts', label: 'Scripts', icon: FileCode2 },
     { to: '/runs', label: 'Runs', icon: Play },
     { to: '/inbox', label: 'Inbox', icon: Inbox, badge: openCount },
+    { to: '/router', label: 'Router', icon: Split },
     { to: '/assistant', label: 'Assistant', icon: Bot },
     { to: '/settings', label: 'Settings', icon: Settings },
   ];

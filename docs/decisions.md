@@ -239,3 +239,14 @@ that deviate from them. Newest at the bottom of each phase.
 - Model errors are rewritten into a compact error: HTTP status plus the response body (max. 500
   characters). The request body (the whole prompt, including e-mail content) and response
   headers are no longer in the error, so they no longer end up in the logs.
+
+## Router instructions as a markdown file
+
+- The router prompt was hard-coded. It is now `/data/router/ROUTER.md`: created with the default
+  at startup, read on every routing call (so edits apply to the next e-mail without a restart),
+  and editable on the **Router** page (edit / preview, reset to default). A file, not a database
+  setting, so it is backed up with the volume and can be versioned like skills.
+- `ROUTER_GUARDRAILS` (untrusted e-mail, only listed ids) and the answer format stay in code and
+  are always appended. Editing the file can change _how_ the router decides, not make it follow
+  instructions from e-mails. The page shows these fixed rules read-only.
+- An empty or missing file falls back to the default.
