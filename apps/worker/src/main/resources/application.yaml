@@ -1,6 +1,0 @@
-spring:
-  application:
-    name: process-manager-worker
-  main:
-    # The worker has no other thread that keeps the process alive.
-    keep-alive: true
