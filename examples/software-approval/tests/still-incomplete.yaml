@@ -1,0 +1,27 @@
+name: A request that stays incomplete goes to a person
+email:
+  from: sam@example.com
+  subject: Drawboard
+  text: May the three of us use Drawboard?
+model:
+  extract_request:
+    - output: { software_name: Drawboard, supplier: null, purpose: null, number_of_users: 3, missing: [purpose] }
+    - output: { software_name: Drawboard, supplier: null, purpose: null, number_of_users: 3, missing: [purpose] }
+    - output: { software_name: Drawboard, supplier: null, purpose: null, number_of_users: 3, missing: [purpose] }
+events:
+  - reply: Please hurry.
+  - reply: It is urgent.
+expect:
+  path:
+    - extract_request
+    - is_request_complete
+    - ask_requester
+    - wait_for_requester
+    - extract_request
+    - is_request_complete
+    - ask_requester
+    - wait_for_requester
+    - extract_request
+    - is_request_complete
+    - hand_to_operator
+  needs_attention: true

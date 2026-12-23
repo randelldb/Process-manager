@@ -1,0 +1,20 @@
+name: Software in the catalogue is approved at once
+email:
+  from: sam@example.com
+  subject: Drawboard
+  text: May the three of us use Drawboard for drawing?
+model:
+  extract_request:
+    - output: { software_name: Drawboard, supplier: null, purpose: Drawing, number_of_users: 3, missing: [] }
+scripts:
+  check_catalogue:
+    - { status: approved }
+expect:
+  path:
+    - extract_request
+    - is_request_complete
+    - check_catalogue
+    - is_already_approved
+    - send_already_approved
+    - closed_already_approved
+  outcome: already_approved

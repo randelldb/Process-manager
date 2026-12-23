@@ -1,0 +1,38 @@
+key: software-approval-box
+name: Software approval (box of skills)
+trigger:
+  type: email
+  description: Someone asks for permission to use software.
+
+start: handle_request
+steps:
+  handle_request:
+    type: agent
+    input:
+      email: $.trigger.email
+    skill_choice: by_request
+    skills:
+      - use: skills/new-software
+        tools:
+          - use: script:new-software/find_supplier.py
+            effect: read
+      - use: skills/extra-licences
+      - use: skills/renewal
+    max_tool_calls: 10
+    output_schema: schemas/reply.json
+    next: send_reply
+    on_no_skill: hand_to_operator
+
+  send_reply:
+    type: action
+    action: email.reply
+    input:
+      template: templates/reply.md
+      reply: $.steps.handle_request.output
+    next: closed
+
+  hand_to_operator:
+    type: handoff
+    reason: No skill in this flow fits the request.
+
+  closed: { type: end, outcome: answered }
