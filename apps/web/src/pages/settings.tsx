@@ -174,7 +174,7 @@ function LlmCard({ settings }: { settings: Settings }) {
             </Button>
             {test.data ? (
               test.data.ok ? (
-                <span className="text-sm text-emerald-600">
+                <span className="text-sm text-emerald-600 dark:text-emerald-400">
                   Connected. Reply: “{test.data.reply}”
                 </span>
               ) : (

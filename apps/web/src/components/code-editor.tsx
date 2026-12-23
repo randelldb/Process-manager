@@ -5,7 +5,8 @@ import { StreamLanguage } from '@codemirror/language';
 import { shell } from '@codemirror/legacy-modes/mode/shell';
 import { oneDark } from '@codemirror/theme-one-dark';
 import CodeMirror, { EditorView } from '@uiw/react-codemirror';
-import { useEffect, useMemo, useState } from 'react';
+import { useTheme } from '@/lib/theme';
+import { useMemo } from 'react';
 
 export type EditorLanguage = 'markdown' | 'python' | 'javascript' | 'typescript' | 'shell' | 'text';
 
@@ -19,17 +20,6 @@ export function languageForFile(name: string): EditorLanguage {
   return 'text';
 }
 
-function usePrefersDark() {
-  const [dark, setDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = () => setDark(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-  return dark;
-}
-
 export function CodeEditor({
   value,
   onChange,
@@ -41,7 +31,7 @@ export function CodeEditor({
   language: EditorLanguage;
   minHeight?: string;
 }) {
-  const dark = usePrefersDark();
+  const dark = useTheme().resolved === 'dark';
   const extensions = useMemo(() => {
     const lang =
       language === 'markdown'

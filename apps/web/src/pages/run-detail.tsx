@@ -82,7 +82,7 @@ export function RunDetailPage() {
             <span
               className={cn(
                 'ml-auto text-xs',
-                connected ? 'text-emerald-600' : 'text-muted-foreground',
+                connected ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground',
               )}
             >
               {connected ? '● live' : 'connecting…'}
@@ -352,7 +352,7 @@ function TimelineItem({ item }: { item: Item }) {
               </span>
               <span className="ml-auto">
                 {item.result === undefined ? (
-                  <span className="text-xs text-blue-600">running…</span>
+                  <span className="text-xs text-blue-600 dark:text-blue-400">running…</span>
                 ) : item.isError ? (
                   <span className="text-xs text-destructive">error</span>
                 ) : null}

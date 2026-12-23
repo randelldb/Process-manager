@@ -15,9 +15,9 @@ export function ActionRequired() {
         <li key={r.id}>
           <Link to={`/runs/${r.runId}`} className="flex gap-3 px-4 py-3 hover:bg-muted/50">
             {r.kind === 'approval' ? (
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-amber-600" />
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
             ) : (
-              <MessageCircleQuestion className="mt-0.5 size-4 shrink-0 text-amber-600" />
+              <MessageCircleQuestion className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
             )}
             <div className="min-w-0">
               <p className="text-sm font-medium">

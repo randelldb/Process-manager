@@ -52,7 +52,9 @@ export function InboxPage() {
             <h2 className="text-sm font-medium">
               Incoming e-mail{' '}
               {unrecognized ? (
-                <span className="text-amber-600">· {unrecognized} not recognized</span>
+                <span className="text-amber-600 dark:text-amber-400">
+                  · {unrecognized} not recognized
+                </span>
               ) : null}
             </h2>
             <div className="flex gap-1">

@@ -46,10 +46,14 @@ export function SkillsPage() {
               <Link to={`/skills/${s.name}`} className="block px-4 py-3 hover:bg-muted/50">
                 <div className="flex items-center gap-2 font-mono text-sm font-medium">
                   {s.name}
-                  {s.error ? <AlertTriangle className="size-4 text-amber-500" /> : null}
+                  {s.error ? (
+                    <AlertTriangle className="size-4 text-amber-500 dark:text-amber-400" />
+                  ) : null}
                 </div>
                 <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">
-                  {s.error ? <span className="text-amber-600">{s.error}. </span> : null}
+                  {s.error ? (
+                    <span className="text-amber-600 dark:text-amber-400">{s.error}. </span>
+                  ) : null}
                   {s.description}
                 </p>
               </Link>
