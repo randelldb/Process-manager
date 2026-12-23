@@ -38,6 +38,10 @@ Then, in **Settings**:
    `mistral-medium-latest`), API key and token prices. Click **Test connection**.
 2. **Web search**: Tavily or Brave, with an API key.
 3. **Secrets**: values that processes may use as environment variables.
+4. **E-mail triggers**: an IMAP mailbox (host, port, TLS, username, password, folder) and the
+   allowed senders (addresses or domains). New mail from allowed senders is routed to the process
+   whose description fits best; other mail shows up in the Inbox as _unrecognized_. Mail that
+   was already in the mailbox before the trigger first connected is ignored.
 
 ## Configuration (`.env`)
 

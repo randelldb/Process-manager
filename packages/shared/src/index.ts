@@ -398,3 +398,64 @@ export type OpenHumanRequest = HumanRequestView & {
   processName: string;
   stepName: string | null;
 };
+
+// ---------------------------------------------------------------------------
+// E-mail triggers and inbound messages
+// ---------------------------------------------------------------------------
+
+/** An address (alice@example.com) or a domain (example.com or @example.com). */
+export const allowlistEntrySchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(
+    /^(@?[a-z0-9.-]+\.[a-z]{2,}|[^@\s]+@[a-z0-9.-]+\.[a-z]{2,})$/,
+    'Use an e-mail address or a domain',
+  );
+
+export const emailTriggerInputSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  enabled: z.boolean(),
+  host: z.string().trim().min(1),
+  port: z.number().int().min(1).max(65535),
+  /** true: TLS from the start (port 993). false: STARTTLS when offered. */
+  secure: z.boolean(),
+  username: z.string().min(1),
+  /** Required when creating; when omitted on update, the stored password is kept. */
+  password: z.string().min(1).optional(),
+  folder: z.string().trim().min(1).default('INBOX'),
+  allowlist: z.array(allowlistEntrySchema).max(500),
+});
+export type EmailTriggerInput = z.infer<typeof emailTriggerInputSchema>;
+
+export type TriggerConnectionState = {
+  state: 'disabled' | 'connecting' | 'connected' | 'error';
+  error?: string;
+  since?: string;
+};
+
+export type EmailTrigger = Omit<EmailTriggerInput, 'password'> & {
+  id: string;
+  hasPassword: boolean;
+  status: TriggerConnectionState;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type InboundMessageStatus = 'routed' | 'unrecognized' | 'rejected' | 'dismissed';
+
+export type InboundMessageView = {
+  id: string;
+  triggerId: string | null;
+  triggerName: string | null;
+  from: string;
+  subject: string;
+  body: string;
+  receivedAt: string;
+  status: InboundMessageStatus;
+  routingReason: string | null;
+  runId: string | null;
+  processName: string | null;
+};
+
+export const startInboundInputSchema = z.object({ processId: z.uuid() });

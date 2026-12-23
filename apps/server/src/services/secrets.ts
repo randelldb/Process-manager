@@ -91,6 +91,13 @@ export class SecretsService {
     }
   }
 
+  deleteSystem(name: string): void {
+    this.db
+      .delete(secrets)
+      .where(and(eq(secrets.name, name), eq(secrets.system, true)))
+      .run();
+  }
+
   hasSystem(name: string): boolean {
     return !!this.db.select({ id: secrets.id }).from(secrets).where(eq(secrets.name, name)).get();
   }

@@ -1,18 +1,30 @@
 import { join } from 'node:path';
 import { type Db, openDatabase } from '@pm/db';
-import { createEngine, Sandbox } from '@pm/engine';
+import { createEngine, type Engine, Sandbox } from '@pm/engine';
 import { createApp, createServices } from './app.ts';
 import { RunBus } from './bus.ts';
 import type { Config } from './config.ts';
 import { logger } from './logger.ts';
+import { imapConnector, type MailboxConnector, MailManager } from './mail/listener.ts';
 import { Worker } from './worker.ts';
 
 /** Wires database, services, engine, worker and HTTP app together. */
-export function createRuntime(config: Config, opts: { db?: Db; pollMs?: number } = {}) {
+export function createRuntime(
+  config: Config,
+  opts: { db?: Db; pollMs?: number; mailConnector?: MailboxConnector } = {},
+) {
   const db = opts.db ?? openDatabase(config.dbFile);
   const bus = new RunBus();
-  // The worker is created below; runs are only queued after startup.
-  const services = createServices(config, db, () => worker.kick());
+  // The worker, engine and mail manager are created below; the hooks only run after startup.
+  const services = createServices(config, db, {
+    onRunQueued: () => worker.kick(),
+    route: (message, processes) => {
+      const connection = services.settings.llmConnection();
+      if (!connection) throw new Error('The AI provider is not configured');
+      return engine.routeMessage(connection, message, processes);
+    },
+    triggerStatus: (id) => mail.status(id),
+  });
 
   const sandbox = new Sandbox({
     dataDir: config.dataDir,
@@ -22,7 +34,7 @@ export function createRuntime(config: Config, opts: { db?: Db; pollMs?: number }
     logger.warn('RUNNER_USER is empty: agent commands run WITHOUT isolation (development only)');
   }
 
-  const engine = createEngine({
+  const engine: Engine = createEngine({
     db,
     sandbox,
     scriptsDir: join(config.dataDir, 'scripts'),
@@ -40,8 +52,21 @@ export function createRuntime(config: Config, opts: { db?: Db; pollMs?: number }
     },
   });
   const worker: Worker = new Worker(engine.runs, () => services.runs.queuedIds(), 3, opts.pollMs);
-  const app = createApp({ config, db, services, engine, bus, onRunQueued: () => worker.kick() });
-  return { db, bus, services, engine, worker, app, sandbox };
+  const mail: MailManager = new MailManager({
+    triggers: () => services.triggers,
+    inbound: () => services.inbound,
+    connector: opts.mailConnector ?? imapConnector,
+  });
+  const app = createApp({
+    config,
+    db,
+    services,
+    engine,
+    bus,
+    mail,
+    onRunQueued: () => worker.kick(),
+  });
+  return { db, bus, services, engine, worker, app, sandbox, mail };
 }
 
 export type Runtime = ReturnType<typeof createRuntime>;

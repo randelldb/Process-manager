@@ -140,3 +140,33 @@ that deviate from them. Newest at the bottom of each phase.
   notifications are out of scope.
 - **Run page.** Open requests are shown at the top with an answer form; answered questions and
   decisions are shown on their step.
+
+## Phase 5
+
+- **Only new mail.** On its first connection a trigger stores the mailbox `UIDVALIDITY` and
+  `UIDNEXT`. Only unseen messages from that UID on are processed, so enabling a trigger on a
+  mailbox full of unread mail does not start runs for old mail. After each message the stored
+  position moves past it. If `UIDVALIDITY` changes (mailbox rebuilt), the position is reset.
+- **No double processing.** Handled messages (also rejected ones) are flagged `\Seen`; the stored
+  UID position and a `(trigger, Message-ID)` check prevent reprocessing after restarts or when
+  someone marks a mail unread.
+- **IMAP IDLE.** imapflow idles automatically. Its default waits 15 s after each command before
+  it idles again, so mail arriving in that window was noticed late; `autoIdleDelay` is 1 s. There
+  is also a check every 60 s. Reconnects use back-off from 1 s up to 60 s. Measured against a real
+  IMAP server (GreenMail): a new mail starts a run in about 1.7 s.
+- **Allowlist.** Entries are addresses (exact match) or domains (`example.com` or `@example.com`,
+  exact domain, no subdomains). An empty allowlist rejects all mail. The check uses the `From`
+  address. That header can be forged; checking SPF/DKIM/DMARC results is not part of the MVP,
+  so the allowlist is one layer next to the sandbox and the untrusted-input prompt rules.
+- **Rejected mail is stored** (status `rejected`) but never sent to the LLM.
+- **Routing** uses Mastra structured output with `jsonPromptInjection` (schema in the prompt),
+  because OpenAI-compatible endpoints differ in `response_format` support. An id that is not an
+  enabled process counts as no match. If routing fails (no LLM configured, endpoint down), the
+  message becomes `unrecognized` with the reason, so it can be started by hand.
+- **Run input for e-mail:** `From`, `Subject`, `Date` and the text body (HTML is converted to text
+  when there is no text part), at most 100,000 characters.
+- **Several mailboxes** are supported (one listener each). The IMAP password is a system secret.
+  Triggers are configured under Settings → E-mail triggers, with a live connection status.
+- **Manual start** of an `unrecognized` (or `dismissed`) message links the run to the message.
+- **IMAP test.** `apps/server/src/mail.imap.test.ts` runs against GreenMail when `PM_IMAP_TESTS=1`
+  (see the file for the `docker run` command).

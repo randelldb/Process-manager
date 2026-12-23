@@ -8,6 +8,7 @@ async function main() {
   const runtime = createRuntime(config);
   logger.info({ dbFile: config.dbFile }, 'Database ready');
   runtime.worker.start();
+  await runtime.mail.reload();
 
   const server = serve({ fetch: runtime.app.fetch, port: config.port }, (info) => {
     logger.info({ port: info.port }, 'Process Manager listening');
@@ -16,6 +17,7 @@ async function main() {
   const shutdown = (signal: string) => {
     logger.info({ signal }, 'Shutting down');
     runtime.worker.stop();
+    void runtime.mail.stopAll();
     server.close();
     runtime.db.$client.close();
     process.exit(0);

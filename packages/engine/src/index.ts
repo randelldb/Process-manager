@@ -4,11 +4,13 @@
  * (in practice: agent.ts and model.ts).
  */
 import { testConnection, type LlmConnection } from './model.ts';
+import { routeMessage } from './router.ts';
 import { RunEngine, type RunHost } from './runner.ts';
 
 export type { LlmConnection };
 export type { ProcessSnapshot, RunEventRecord, RunHost, RunPush } from './runner.ts';
 export { RunEngine } from './runner.ts';
+export type { RoutableMessage, RoutableProcess, RoutingDecision } from './router.ts';
 export { Sandbox, type SandboxConfig } from './sandbox.ts';
 export {
   fetchReadable,
@@ -19,9 +21,10 @@ export {
 
 export type Engine = {
   testConnection(connection: LlmConnection): Promise<string>;
+  routeMessage: typeof routeMessage;
   runs: RunEngine;
 };
 
 export function createEngine(host: RunHost): Engine {
-  return { testConnection, runs: new RunEngine(host) };
+  return { testConnection, routeMessage, runs: new RunEngine(host) };
 }

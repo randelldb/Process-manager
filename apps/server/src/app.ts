@@ -12,6 +12,8 @@ import { logger } from './logger.ts';
 import { authRoutes } from './routes/auth.ts';
 import { processRoutes, scriptRoutes, skillRoutes, toolRoutes } from './routes/library.ts';
 import { humanRoutes } from './routes/human.ts';
+import { inboundRoutes, triggerRoutes } from './routes/mail.ts';
+import { InboundService, type Router } from './mail/inbound.ts';
 import { processRunRoutes, runRoutes } from './routes/runs.ts';
 import { secretRoutes } from './routes/secrets.ts';
 import { settingsRoutes } from './routes/settings.ts';
@@ -22,6 +24,8 @@ import { ScriptsService } from './services/scripts.ts';
 import { SecretsService } from './services/secrets.ts';
 import { SettingsService } from './services/settings.ts';
 import { SkillsService } from './services/skills.ts';
+import { TriggersService } from './services/triggers.ts';
+import type { TriggerConnectionState } from '@pm/shared';
 
 /** What the HTTP layer needs from the engine package. */
 export type EngineApi = Pick<Engine, 'testConnection'> & {
@@ -35,6 +39,8 @@ export type Services = {
   scripts: ScriptsService;
   processes: ProcessesService;
   runs: RunsService;
+  triggers: TriggersService;
+  inbound: InboundService;
 };
 
 export type AppDeps = {
@@ -45,13 +51,17 @@ export type AppDeps = {
   bus: RunBus;
   /** Wakes the worker after a run was queued. */
   onRunQueued: (runId: string) => void;
+  /** Restarts mail listeners after trigger changes. */
+  mail: { reload(): Promise<void> };
 };
 
-export function createServices(
-  config: Config,
-  db: Db,
-  onRunQueued: (runId: string) => void = () => {},
-): Services {
+export type ServiceHooks = {
+  onRunQueued?: (runId: string) => void;
+  route?: Router;
+  triggerStatus?: (triggerId: string) => TriggerConnectionState;
+};
+
+export function createServices(config: Config, db: Db, hooks: ServiceHooks = {}): Services {
   const secrets = new SecretsService(db, config.masterKey);
   const settings = new SettingsService(db, secrets);
   const skills = new SkillsService(join(config.dataDir, 'skills'));
@@ -61,8 +71,19 @@ export function createServices(
     (id): string | undefined => processes.name(id),
   );
   const processes: ProcessesService = new ProcessesService(db, skills, scripts);
-  const runs = new RunsService(db, processes, onRunQueued);
-  return { secrets, settings, skills, scripts, processes, runs };
+  const runs = new RunsService(db, processes, hooks.onRunQueued ?? (() => {}));
+  const triggers = new TriggersService(
+    db,
+    secrets,
+    hooks.triggerStatus ?? (() => ({ state: 'connecting' })),
+  );
+  const inbound = new InboundService(db, {
+    processes,
+    runs,
+    settings,
+    route: hooks.route ?? (async () => ({ processId: null, reason: 'Routing is not available' })),
+  });
+  return { secrets, settings, skills, scripts, processes, runs, triggers, inbound };
 }
 
 export function createApp(deps: AppDeps) {
@@ -92,6 +113,8 @@ export function createApp(deps: AppDeps) {
   protectedApi.route('/processes', processRoutes(deps));
   protectedApi.route('/runs', runRoutes(deps));
   protectedApi.route('/human-requests', humanRoutes(deps));
+  protectedApi.route('/triggers', triggerRoutes(deps));
+  protectedApi.route('/inbound', inboundRoutes(deps));
   protectedApi.route('/tools', toolRoutes());
   api.route('/', protectedApi);
 

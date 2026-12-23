@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import type { RunLimits, SecretSummary, Settings, TestConnectionResult } from '@pm/shared';
 import { EmptyState, ErrorState, Page } from '@/components/page';
+import { TriggersCard } from '@/components/triggers-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -38,6 +39,7 @@ export function SettingsPage() {
           <SystemPromptCard settings={settings.data} />
           <WebSearchCard settings={settings.data} />
           <LimitsCard limits={settings.data.limits} />
+          <TriggersCard />
           <SecretsCard />
         </div>
       )}
