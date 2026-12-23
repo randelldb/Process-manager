@@ -228,3 +228,14 @@ that deviate from them. Newest at the bottom of each phase.
   started by e-mail shows up quickly.
 - **Password hash helper** runs inside the image:
   `docker compose run --rm -it app node --import tsx src/hash-password.ts`.
+
+## Fix: reasoning models (Mistral 422)
+
+- Reasoning models return `reasoning_content`. `@ai-sdk/openai-compatible` sends it back in the
+  assistant messages of the next call, and Mistral rejects that with `422 extra_forbidden`. That
+  broke every multi-step run and every assistant turn with a tool call. The model wrapper in
+  `packages/engine/src/model.ts` now strips reasoning parts from the prompt before every call.
+  Stored conversations keep the reasoning, so old failed runs work again after **Restart run**.
+- Model errors are rewritten into a compact error: HTTP status plus the response body (max. 500
+  characters). The request body (the whole prompt, including e-mail content) and response
+  headers are no longer in the error, so they no longer end up in the logs.

@@ -4,13 +4,22 @@ import type { AddressInfo } from 'node:net';
 /** What the fake model answers for one request. */
 export type FakeReply = {
   text?: string;
+  /** Returned as `reasoning_content`, like reasoning models (Mistral, DeepSeek) do. */
+  reasoning?: string;
+  /** Answer with this HTTP status and body instead of a completion. */
+  error?: { status: number; body: unknown };
   toolCalls?: { name: string; args?: unknown; id?: string }[];
   usage?: { prompt_tokens: number; completion_tokens: number };
 };
 
 export type FakeRequest = {
   model: string;
-  messages: { role: string; content: unknown; tool_calls?: unknown[] }[];
+  messages: {
+    role: string;
+    content: unknown;
+    tool_calls?: unknown[];
+    reasoning_content?: string;
+  }[];
   tools?: { function: { name: string } }[];
   stream?: boolean;
   response_format?: unknown;
@@ -44,6 +53,11 @@ export async function startFakeLlm(
       res.end(JSON.stringify({ error: { message: String(err) } }));
       return;
     }
+    if (reply.error) {
+      res.writeHead(reply.error.status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(reply.error.body));
+      return;
+    }
     const usage = { ...(reply.usage ?? { prompt_tokens: 10, completion_tokens: 5 }) };
     const fullUsage = { ...usage, total_tokens: usage.prompt_tokens + usage.completion_tokens };
     const toolCalls = (reply.toolCalls ?? []).map((t, i) => ({
@@ -63,6 +77,12 @@ export async function startFakeLlm(
       send({
         choices: [{ index: 0, delta: { role: 'assistant', content: '' }, finish_reason: null }],
       });
+      if (reply.reasoning)
+        send({
+          choices: [
+            { index: 0, delta: { reasoning_content: reply.reasoning }, finish_reason: null },
+          ],
+        });
       if (reply.text)
         send({ choices: [{ index: 0, delta: { content: reply.text }, finish_reason: null }] });
       if (toolCalls.length)
@@ -82,6 +102,7 @@ export async function startFakeLlm(
               message: {
                 role: 'assistant',
                 content: reply.text ?? null,
+                ...(reply.reasoning ? { reasoning_content: reply.reasoning } : {}),
                 ...(toolCalls.length
                   ? { tool_calls: toolCalls.map(({ index: _i, ...t }) => t) }
                   : {}),

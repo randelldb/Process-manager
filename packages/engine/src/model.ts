@@ -15,36 +15,70 @@ export function createModel(connection: LlmConnection) {
     apiKey: connection.apiKey,
     includeUsage: true,
   });
-  return withoutRetries(provider.chatModel(connection.model));
+  return wrapModel(provider.chatModel(connection.model));
+}
+
+type PromptMessage = { role: string; content: unknown };
+
+/**
+ * Removes reasoning parts from earlier assistant messages. Reasoning models (e.g. Mistral's)
+ * return `reasoning_content`; the OpenAI-compatible provider would send it back on the next call,
+ * and strict endpoints such as Mistral reject that field with 422. The model does not need its
+ * own earlier reasoning to continue.
+ */
+export function stripReasoning<T extends { prompt?: unknown }>(options: T): T {
+  if (!Array.isArray(options.prompt)) return options;
+  const prompt = (options.prompt as PromptMessage[]).map((m) =>
+    m.role === 'assistant' && Array.isArray(m.content)
+      ? {
+          ...m,
+          content: (m.content as { type?: string }[]).filter((p) => p.type !== 'reasoning'),
+        }
+      : m,
+  );
+  return { ...options, prompt };
+}
+
+const MAX_ERROR_BODY = 500;
+
+/**
+ * Turns any model error into a compact, non-retryable APICallError: the message includes the
+ * HTTP status and (shortened) response body, so the run shows *why* the call failed, while the
+ * request body (the whole prompt, including e-mail content) and response headers are dropped so
+ * they do not end up in the logs.
+ */
+export function toModelError(err: unknown): APICallError {
+  if (APICallError.isInstance(err)) {
+    const body = (err.responseBody ?? '').trim();
+    const detail = body.length > MAX_ERROR_BODY ? `${body.slice(0, MAX_ERROR_BODY)}…` : body;
+    const status = err.statusCode ? `${err.statusCode} ` : '';
+    return new APICallError({
+      message: `LLM call failed: ${status}${err.message}${detail ? ` — ${detail}` : ''}`,
+      url: err.url,
+      requestBodyValues: {},
+      statusCode: err.statusCode,
+      isRetryable: false,
+    });
+  }
+  const message = err instanceof Error ? err.message : String(err);
+  return new APICallError({ message, url: '', requestBodyValues: {}, isRetryable: false });
 }
 
 /**
- * Makes every model error non-retryable. Mastra retries failed model calls (with back-off) and
- * does not honour `maxRetries: 0` everywhere; the product rule is "no automatic retries", so the
- * first failure must fail the run.
+ * Wraps the provider model:
+ * - strips reasoning from the prompt (see `stripReasoning`);
+ * - makes every error non-retryable. Mastra retries failed model calls (with back-off) and does
+ *   not honour `maxRetries: 0` everywhere; the product rule is "no automatic retries", so the
+ *   first failure must fail the run.
  */
-function withoutRetries<
+function wrapModel<
   M extends { doGenerate: (o: never) => unknown; doStream: (o: never) => unknown },
 >(model: M): M {
-  const noRetry = (err: unknown): never => {
-    if (APICallError.isInstance(err)) {
-      Object.defineProperty(err, 'isRetryable', { value: false });
-      throw err;
-    }
-    const message = err instanceof Error ? err.message : String(err);
-    throw new APICallError({
-      message,
-      url: '',
-      requestBodyValues: {},
-      isRetryable: false,
-      cause: err,
-    });
-  };
   const wrap = (fn: (o: never) => unknown) => async (options: never) => {
     try {
-      return await fn(options);
+      return await fn(stripReasoning(options as { prompt?: unknown }) as never);
     } catch (err) {
-      return noRetry(err);
+      throw toModelError(err);
     }
   };
   return new Proxy(model, {
