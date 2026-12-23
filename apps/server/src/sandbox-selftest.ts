@@ -4,7 +4,7 @@
  * exits with code 1 when a check fails.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { Sandbox } from '@pm/engine';
+import { Sandbox, toolDefinitions, type ToolContext } from '@pm/engine';
 
 const sandbox = new Sandbox({ dataDir: '/data', mode: 'sudo' });
 const runA = crypto.randomUUID();
@@ -143,6 +143,74 @@ writeFileSync('/data/scripts/global/selftest.sh', '#!/bin/sh\necho script-ok\n',
     big.truncated && big.stdout.length === 1000,
     String(big.stdout.length),
   );
+}
+
+// 8. The real tools: run_script and the file tools go through the same sandbox.
+{
+  const processId = crypto.randomUUID();
+  mkdirSync(`/data/scripts/${processId}`, { recursive: true });
+  writeFileSync(
+    `/data/scripts/${processId}/probe.sh`,
+    '#!/bin/sh\nid -u\ncat /data/db/selftest.sqlite 2>/dev/null || echo no-db\necho "token=$PROCESS_TOKEN"\n',
+    { mode: 0o755 },
+  );
+  const ctx: ToolContext = {
+    runId: runA,
+    processId,
+    env: { PROCESS_TOKEN: 'only-this-process' },
+    sandbox,
+    scriptsDir: '/data/scripts',
+    skills: { list: async () => [], raw: async () => '' },
+    webSearch: () => undefined,
+    signal: new AbortController().signal,
+  };
+  const run = (await toolDefinitions.run_script.execute!(
+    { scope: 'process', name: 'probe.sh' } as never,
+    ctx,
+  )) as { stdout: string };
+  const [uid, db, token] = run.stdout.trim().split('\n');
+  check('run_script runs as the run UID', Number(uid) >= 100_000, run.stdout);
+  check('run_script cannot read the database', db === 'no-db', run.stdout);
+  check('run_script gets the process secrets', token === 'token=only-this-process', run.stdout);
+  await toolDefinitions.write_file.execute!({ path: 'notes/a.md', content: 'hello' } as never, ctx);
+  const read = (await toolDefinitions.read_file.execute!({ path: 'notes/a.md' } as never, ctx)) as {
+    content: string;
+  };
+  check(
+    'write_file and read_file work in the workspace',
+    read.content === 'hello',
+    JSON.stringify(read),
+  );
+  const escape = await toolDefinitions.read_file.execute!(
+    { path: '../../db/selftest.sqlite' } as never,
+    ctx,
+  ).then(
+    (r) => JSON.stringify(r),
+    (e: Error) => `error: ${e.message}`,
+  );
+  check(
+    'read_file cannot leave the workspace',
+    escape.startsWith('error:') && !escape.includes('database-contents'),
+    escape,
+  );
+  const link = await sh(runA, 'ln -sf /data/db/selftest.sqlite link.txt');
+  const viaLink = await toolDefinitions.read_file.execute!({ path: 'link.txt' } as never, ctx).then(
+    (r) => JSON.stringify(r),
+    (e: Error) => `error: ${e.message}`,
+  );
+  check(
+    'read_file through a symlink cannot read the database',
+    !viaLink.includes('database-contents'),
+    `${JSON.stringify(link)} ${viaLink}`,
+  );
+  const writeScript = await toolDefinitions.write_file.execute!(
+    { path: 'scripts/process/probe.sh', content: 'x' } as never,
+    ctx,
+  ).then(
+    (r) => JSON.stringify(r),
+    (e: Error) => `error: ${e.message}`,
+  );
+  check('write_file cannot change scripts', writeScript.startsWith('error:'), writeScript);
 }
 
 const failed = results.filter((r) => !r.ok);

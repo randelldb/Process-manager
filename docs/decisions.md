@@ -193,3 +193,38 @@ that deviate from them. Newest at the bottom of each phase.
 - **Changes** made by the assistant are shown as cards with a link to the created or changed
   skill, script or process (memory updates are shown without a link).
 - **One reply at a time per chat** (409 while the assistant is still answering).
+
+## Phase 7
+
+- **The end-to-end scenario was verified with a scripted model, not a real LLM.** No API key was
+  available during the build. On a fresh volume, through the UI only: LLM settings and
+  "Test connection", a mailbox (GreenMail), the assistant creating the "Software approval"
+  process (Research → Assessment with approval → Finalize), an e-mail "Software approval for
+  Notion", routing (the run started 0.7 s after the mail arrived), live run view, approval with a
+  comment, and the run ending as `done` with the decision written to `decision.md`. The model's
+  answers in that test were scripted (see `packages/engine/src/testing/fake-llm.ts` for the fake
+  endpoint); the quality of real research, routing and assistant output depends on the model you
+  configure.
+- **Login throttling fix.** The throttle used `X-Forwarded-For` as its key. An agent inside the
+  container can reach `localhost:3000` and set that header, so it could have brute-forced the
+  admin password without being slowed down. The key is now the socket address, plus a global key
+  (back-off after 20 failures from anywhere). Covered by a test.
+- **Sandbox re-check** (26 checks in `pnpm test:docker`), now also through the real tool code:
+  `run_script` runs as the run UID with only the process secrets and cannot read the database;
+  file tools cannot leave the workspace, cannot follow a symlink to the database, and cannot
+  write scripts.
+- **Known limits of the sandbox** (acceptable for the MVP, documented here):
+  - Network access is not restricted (the agent needs the web). Agent commands can reach other
+    hosts on the Docker network and the app's own HTTP port (which requires login).
+  - Scripts and skills of all processes are readable by every run (they are not secret).
+  - There is no memory or disk quota per run; there is a limit of 256 processes and 2 GB per
+    file. Use Docker's `mem_limit` if needed.
+  - `/tmp` is shared between runs (sticky bit); `TMPDIR` points to the run workspace.
+  - The allowlist checks the `From` header, which can be forged.
+- **Structured logging.** pino JSON to stdout, one line per API request (method, path, status,
+  duration; no bodies), plus run, mail and error events. Secrets are redacted by key name and are
+  never passed to the logger.
+- **Runs list refresh.** The list refreshes every 3 s (2 s while runs are active), so a run
+  started by e-mail shows up quickly.
+- **Password hash helper** runs inside the image:
+  `docker compose run --rm -it app node --import tsx src/hash-password.ts`.

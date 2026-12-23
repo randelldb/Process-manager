@@ -23,7 +23,7 @@ export function RunsPage() {
     refetchInterval: (q) =>
       q.state.data?.some((r) => isActive(r.status) || r.status === 'waiting_for_human')
         ? 2000
-        : 10_000,
+        : 3000,
   });
 
   return (

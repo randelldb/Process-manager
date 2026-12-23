@@ -101,6 +101,16 @@ export function createApp(deps: AppDeps) {
   });
 
   const api = new Hono();
+  // One structured log line per API request (not for health checks).
+  api.use(async (c, next) => {
+    const started = Date.now();
+    await next();
+    if (c.req.path === '/api/health') return;
+    logger.info(
+      { method: c.req.method, path: c.req.path, status: c.res.status, ms: Date.now() - started },
+      'request',
+    );
+  });
   // Blocks cross-site form posts; together with SameSite=Lax cookies this covers CSRF.
   api.use(csrf());
   api.get('/health', (c) => c.json({ ok: true }));

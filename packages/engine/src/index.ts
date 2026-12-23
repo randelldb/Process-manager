@@ -18,6 +18,8 @@ export {
   fetchReadable,
   ToolError,
   type SkillSource,
+  type ToolContext,
+  tools as toolDefinitions,
   type WebSearchConnection,
 } from './tools/index.ts';
 

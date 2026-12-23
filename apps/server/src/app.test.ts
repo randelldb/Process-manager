@@ -131,3 +131,18 @@ describe('settings API', () => {
     });
   });
 });
+
+describe('login throttling', () => {
+  it('cannot be bypassed with X-Forwarded-For', async () => {
+    const { app } = testApp();
+    const attempt = (ip: string) =>
+      app.request('/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': ip },
+        body: JSON.stringify({ username: 'admin', password: 'wrong' }),
+      });
+    for (let i = 0; i < 5; i++) await attempt(`10.0.0.${i}`);
+    // A new "address" in the header does not reset the limit.
+    expect((await attempt('10.0.0.99')).status).toBe(429);
+  });
+});

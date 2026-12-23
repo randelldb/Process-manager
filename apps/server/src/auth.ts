@@ -78,11 +78,14 @@ export class LoginThrottle {
     return wait > 0 ? wait : 0;
   }
 
-  fail(key: string): void {
+  /** Records a failure. After `allowed` failures, wait 2^n seconds (capped at 5 minutes). */
+  fail(key: string, allowed = 5): void {
     const entry = this.failures.get(key) ?? { count: 0, until: 0 };
     entry.count += 1;
-    // After 5 failures, wait 2^n seconds (capped at 5 minutes).
-    entry.until = entry.count >= 5 ? Date.now() + Math.min(2 ** (entry.count - 4), 300) * 1000 : 0;
+    entry.until =
+      entry.count >= allowed
+        ? Date.now() + Math.min(2 ** (entry.count - allowed + 1), 300) * 1000
+        : 0;
     this.failures.set(key, entry);
   }
 
