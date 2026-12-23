@@ -5,6 +5,7 @@ import { AssistantPage } from '@/pages/assistant';
 import { InboxPage } from '@/pages/inbox';
 import { LoginPage } from '@/pages/login';
 import { ProcessEditorPage, ProcessesPage } from '@/pages/processes';
+import { RunDetailPage } from '@/pages/run-detail';
 import { RunsPage } from '@/pages/runs';
 import { ScriptEditorPage, ScriptsPage } from '@/pages/scripts';
 import { SettingsPage } from '@/pages/settings';
@@ -30,6 +31,7 @@ export const router = createBrowserRouter([
       { path: 'scripts/new', element: <ScriptEditorPage key="new" /> },
       { path: 'scripts/:scope/:name', element: <ScriptEditorPage /> },
       { path: 'runs', element: <RunsPage /> },
+      { path: 'runs/:id', element: <RunDetailPage /> },
       { path: 'inbox', element: <InboxPage /> },
       { path: 'assistant', element: <AssistantPage /> },
       { path: 'settings', element: <SettingsPage /> },

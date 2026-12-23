@@ -10,9 +10,14 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@pm/shared": "workspace:*",
-    "zod": "4.6.7",
+    "@ai-sdk/openai-compatible": "3.0.101",
+    "@ai-sdk/provider": "4.0.40",
     "@mastra/core": "1.87.0",
-    "@ai-sdk/openai-compatible": "3.0.101"
+    "@mozilla/readability": "0.6.0",
+    "@pm/db": "workspace:*",
+    "@pm/shared": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "linkedom": "0.18.15",
+    "zod": "4.6.7"
   }
 }

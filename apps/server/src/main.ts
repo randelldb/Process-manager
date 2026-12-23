@@ -1,27 +1,23 @@
 import { serve } from '@hono/node-server';
-import { openDatabase } from '@pm/db';
-import { createEngine } from '@pm/engine';
-import { createApp, createServices } from './app.ts';
 import { loadConfig } from './config.ts';
 import { logger } from './logger.ts';
+import { createRuntime } from './runtime.ts';
 
 async function main() {
   const config = loadConfig();
-  const db = openDatabase(config.dbFile);
+  const runtime = createRuntime(config);
   logger.info({ dbFile: config.dbFile }, 'Database ready');
+  runtime.worker.start();
 
-  const services = createServices(config, db);
-  const engine = createEngine();
-  const app = createApp({ config, db, services, engine });
-
-  const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
+  const server = serve({ fetch: runtime.app.fetch, port: config.port }, (info) => {
     logger.info({ port: info.port }, 'Process Manager listening');
   });
 
   const shutdown = (signal: string) => {
     logger.info({ signal }, 'Shutting down');
+    runtime.worker.stop();
     server.close();
-    db.$client.close();
+    runtime.db.$client.close();
     process.exit(0);
   };
   process.on('SIGINT', () => shutdown('SIGINT'));

@@ -15,6 +15,7 @@ import type {
   ToolInfo,
 } from '@pm/shared';
 import { ConfirmButton } from '@/components/confirm-button';
+import { RunNowButton } from '@/components/run-now';
 import { EmptyState, ErrorState, Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -205,6 +206,7 @@ export function ProcessEditorPage() {
       title={isNew ? 'New process' : draft.name || 'Process'}
       actions={
         <>
+          {!isNew ? <RunNowButton processId={id!} disabled={save.isPending} /> : null}
           {!isNew ? (
             <ConfirmButton
               title={`Delete ${draft.name}?`}

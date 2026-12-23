@@ -215,6 +215,10 @@ export const humanRequests = sqliteTable(
     answer: text('answer'),
     /** Only for approvals. */
     decision: text('decision', { enum: ['approved', 'rejected'] }),
+    /** For questions: the ask_human tool call that the answer resolves. */
+    toolCallId: text('tool_call_id'),
+    /** True once the answer has been added to the run conversation. */
+    applied: integer('applied', { mode: 'boolean' }).notNull().default(false),
     createdAt: createdAt(),
     answeredAt: text('answered_at'),
   },

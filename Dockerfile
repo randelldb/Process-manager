@@ -38,9 +38,11 @@ RUN groupadd --system --gid 10001 app \
   && useradd --system --uid 10002 --gid runner --home-dir /nonexistent --shell /usr/sbin/nologin runner
 
 COPY docker/pm-sandbox /usr/local/bin/pm-sandbox
+COPY docker/pm-sandbox.mjs /usr/local/lib/pm-sandbox.mjs
 COPY docker/sudoers /etc/sudoers.d/pm-sandbox
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod 0755 /usr/local/bin/pm-sandbox /usr/local/bin/entrypoint.sh \
+  && chmod 0644 /usr/local/lib/pm-sandbox.mjs \
   && chmod 0440 /etc/sudoers.d/pm-sandbox \
   && visudo -cf /etc/sudoers.d/pm-sandbox
 

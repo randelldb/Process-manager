@@ -4,24 +4,26 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
 import type { Db } from '@pm/db';
+import type { Engine } from '@pm/engine';
 import { requireAuth } from './auth.ts';
+import type { RunBus } from './bus.ts';
 import type { Config } from './config.ts';
 import { logger } from './logger.ts';
 import { authRoutes } from './routes/auth.ts';
 import { processRoutes, scriptRoutes, skillRoutes, toolRoutes } from './routes/library.ts';
+import { processRunRoutes, runRoutes } from './routes/runs.ts';
 import { secretRoutes } from './routes/secrets.ts';
 import { settingsRoutes } from './routes/settings.ts';
 import { HttpError } from './services/errors.ts';
 import { ProcessesService } from './services/processes.ts';
+import { RunsService } from './services/runs.ts';
 import { ScriptsService } from './services/scripts.ts';
-import { SkillsService } from './services/skills.ts';
 import { SecretsService } from './services/secrets.ts';
-import { type LlmConnection, SettingsService } from './services/settings.ts';
+import { SettingsService } from './services/settings.ts';
+import { SkillsService } from './services/skills.ts';
 
 /** What the HTTP layer needs from the engine package. */
-export type EngineApi = {
-  testConnection(connection: LlmConnection): Promise<string>;
-};
+export type EngineApi = Pick<Engine, 'testConnection'>;
 
 export type Services = {
   secrets: SecretsService;
@@ -29,6 +31,7 @@ export type Services = {
   skills: SkillsService;
   scripts: ScriptsService;
   processes: ProcessesService;
+  runs: RunsService;
 };
 
 export type AppDeps = {
@@ -36,9 +39,14 @@ export type AppDeps = {
   db: Db;
   services: Services;
   engine: EngineApi;
+  bus: RunBus;
 };
 
-export function createServices(config: Config, db: Db): Services {
+export function createServices(
+  config: Config,
+  db: Db,
+  onRunQueued: (runId: string) => void = () => {},
+): Services {
   const secrets = new SecretsService(db, config.masterKey);
   const settings = new SettingsService(db, secrets);
   const skills = new SkillsService(join(config.dataDir, 'skills'));
@@ -48,7 +56,8 @@ export function createServices(config: Config, db: Db): Services {
     (id): string | undefined => processes.name(id),
   );
   const processes: ProcessesService = new ProcessesService(db, skills, scripts);
-  return { secrets, settings, skills, scripts, processes };
+  const runs = new RunsService(db, processes, onRunQueued);
+  return { secrets, settings, skills, scripts, processes, runs };
 }
 
 export function createApp(deps: AppDeps) {
@@ -74,7 +83,9 @@ export function createApp(deps: AppDeps) {
   protectedApi.route('/settings', settingsRoutes(deps));
   protectedApi.route('/skills', skillRoutes(deps));
   protectedApi.route('/scripts', scriptRoutes(deps));
+  protectedApi.route('/processes', processRunRoutes(deps));
   protectedApi.route('/processes', processRoutes(deps));
+  protectedApi.route('/runs', runRoutes(deps));
   protectedApi.route('/tools', toolRoutes());
   api.route('/', protectedApi);
 

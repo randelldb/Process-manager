@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDatabase } from '@pm/db';
 import { createApp, createServices, type EngineApi } from '../app.ts';
+import { RunBus } from '../bus.ts';
 import { loadConfig } from '../config.ts';
+import { createRuntime } from '../runtime.ts';
 
 export function testConfig(overrides: Record<string, string> = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), 'pm-test-'));
@@ -27,8 +29,15 @@ export function testApp(engine: Partial<EngineApi> = {}) {
     testConnection: async () => 'hello',
     ...engine,
   };
-  const app = createApp({ config, db, services, engine: fullEngine });
+  const app = createApp({ config, db, services, engine: fullEngine, bus: new RunBus() });
   return { app, config, db, services };
+}
+
+/** The full runtime (worker, engine, sandbox in direct mode) on a temporary data dir. */
+export function testRuntime(overrides: Record<string, string> = {}) {
+  const config = testConfig(overrides);
+  const runtime = createRuntime(config, { db: openDatabase(':memory:'), pollMs: 50 });
+  return { ...runtime, config };
 }
 
 /** Logs in and returns a cookie header value for further requests. */

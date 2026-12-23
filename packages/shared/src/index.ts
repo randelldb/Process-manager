@@ -303,3 +303,82 @@ export type Process = {
   createdAt: string;
   updatedAt: string;
 };
+
+// ---------------------------------------------------------------------------
+// Runs
+// ---------------------------------------------------------------------------
+
+export type RunStatus = 'queued' | 'running' | 'waiting_for_human' | 'done' | 'failed';
+export type RunStepStatus = 'pending' | 'running' | 'waiting_for_human' | 'done' | 'failed';
+
+export const startRunInputSchema = z.object({
+  /** Test input, as if it were the body of an e-mail. */
+  input: z.string().trim().min(1, 'Give some input for the run').max(100_000),
+});
+export type StartRunInput = z.infer<typeof startRunInputSchema>;
+
+export type RunSummary = {
+  id: string;
+  processId: string;
+  processName: string;
+  status: RunStatus;
+  error: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  toolCalls: number;
+  cost: number;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  /** Set when the run was started by an e-mail. */
+  inboundMessageId: string | null;
+};
+
+export type RunStepView = {
+  id: string;
+  stepId: string;
+  order: number;
+  name: string;
+  status: RunStepStatus;
+  output: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  cost: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+};
+
+export type RunEventView = {
+  id: number;
+  runStepId: string | null;
+  type:
+    | 'message'
+    | 'tool_call'
+    | 'tool_result'
+    | 'human_question'
+    | 'human_answer'
+    | 'status_change'
+    | 'error';
+  payload: Record<string, unknown>;
+  createdAt: string;
+};
+
+export type HumanRequestView = {
+  id: string;
+  runId: string;
+  runStepId: string | null;
+  kind: 'question' | 'approval';
+  question: string;
+  answer: string | null;
+  decision: 'approved' | 'rejected' | null;
+  createdAt: string;
+  answeredAt: string | null;
+};
+
+export type RunDetail = RunSummary & {
+  input: string;
+  currentStepId: string | null;
+  restartedFromRunId: string | null;
+  steps: RunStepView[];
+  humanRequests: HumanRequestView[];
+};

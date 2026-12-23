@@ -68,3 +68,52 @@ that deviate from them. Newest at the bottom of each phase.
 - **UI verification.** Besides the API tests, the phase was checked by driving the UI in
   headless Chromium (Playwright, outside the repo) against the Docker image.
 - **Login redirect fix.** After logging in you return to the page you came from.
+
+## Phase 3
+
+- **Conversation in our own database, not Mastra snapshots.** A run is one conversation, stored
+  message by message in `run_messages` (AI SDK `ModelMessage` JSON). The engine replays it on
+  every model call. This makes pausing and resuming (phase 4) and restarts straightforward and
+  keeps the Mastra surface to one function (`runTurn` in `packages/engine/src/agent.ts`). Mastra
+  storage (LibSQL) is not used.
+- **Where things live.** `packages/engine` has the run engine (`runner.ts`: steps, limits,
+  events, persistence), the tools and the sandbox client. Only `agent.ts` and `model.ts` import
+  Mastra / the AI SDK. The server provides a `RunHost` (settings, secrets, skills, event bus).
+- **Run snapshot.** A run stores a snapshot of the process and its steps; editing a process does
+  not change running runs. "Restart run" uses the current process version with the same input.
+- **Step loop.** Each step appends one user message (step instructions + full SKILL.md of the
+  selected skills, or the list of all skills plus `read_skill` when none are selected). The loop
+  stops when `complete_step` is called (`stopWhen`). If the model stops without calling it, the
+  engine sends a reminder, at most 3 times, then fails the run.
+- **No automatic retries, enforced in our layer.** Mastra 1.87 retries failed model calls with
+  back-off and ignores `maxRetries: 0` in `agent.generate` (it reads a default of 2). `model.ts`
+  wraps the model so every error is marked non-retryable; a failed call now fails the run after
+  exactly one attempt (covered by a test).
+- **Tool errors.** Expected problems (missing file, bad path, HTTP error, web search not
+  configured, non-zero exit code) are returned to the agent as `{ error }` / `exitCode`. Any
+  other exception in a tool fails the run.
+- **Limits.** Tool calls are counted before each call; tokens after each model step. Going over
+  either limit aborts the model call and fails the run with a clear message.
+- **Sandbox implementation.** `docker/pm-sandbox.mjs` (root, via sudo) reads a JSON header from
+  stdin, creates `/data/runs/<id>/workspace` (0700, owned by the run UID), and runs the command
+  with `prlimit` (256 processes, 2 GB file size) and `setpriv` (per-run UID, `runner` group, no
+  supplementary groups, no capabilities, `no_new_privs`), with a clean environment
+  (`PATH`, `HOME`, `TMPDIR`, `LANG` + the process secrets) and a time-out. File tools run
+  `packages/engine/src/fsop.mjs` inside the same sandbox, so the server never needs access to a
+  workspace. Scripts are read by the server directly (they are not secret) and are read-only for
+  agents. Defaults: 120 s per command (max 600 s), 64 KB output per stream.
+- **Sandbox test.** `pnpm test:docker` builds the image and runs
+  `apps/server/src/sandbox-selftest.ts` inside it (19 checks: no access to `/data/db`, the
+  server environment, other runs' workspaces or `/data/runs`; only linked secrets in `env`;
+  per-run UIDs; no sudo; scripts runnable but not writable; time-out and output limit).
+- **Workspace files are not shown in the UI** (the server cannot read them by design). The agent
+  reports results through step outputs.
+- **Live updates.** Every `run_events` insert is published on an in-process bus. The SSE
+  endpoint sends the backlog first (supports `Last-Event-ID`) and then live events; token updates
+  are sent as `update` signals. The worker polls for queued runs every 2 s and is also kicked
+  directly; concurrency is 3 runs.
+- **fetch_url** uses linkedom + Readability, follows redirects, 30 s time-out, returns at most
+  30,000 characters of text. There is no private-network blocking, because the agent can use
+  `curl` in bash anyway.
+- **Web search** is Tavily (`POST /search`, Bearer key) or Brave (`GET /res/v1/web/search`,
+  `X-Subscription-Token`), at most 20 results.

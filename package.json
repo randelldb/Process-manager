@@ -15,7 +15,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "db:generate": "pnpm --filter @pm/db generate"
+    "db:generate": "pnpm --filter @pm/db generate",
+    "test:docker": "docker compose build && PM_DOCKER_TESTS=1 vitest run apps/server/src/sandbox.docker.test.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
