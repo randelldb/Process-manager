@@ -1,8 +1,0 @@
-{
-  "type": "object",
-  "properties": {
-    "status": { "enum": ["approved", "unknown"] }
-  },
-  "required": ["status"],
-  "additionalProperties": false
-}
