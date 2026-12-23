@@ -1,0 +1,4 @@
+#!/bin/sh
+# Placeholder: the sandbox helper is implemented in phase 3.
+echo "pm-sandbox: not implemented yet" >&2
+exit 1

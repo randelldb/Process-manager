@@ -1,0 +1,18 @@
+{
+  "name": "@pm/engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@pm/shared": "workspace:*",
+    "zod": "4.6.7",
+    "@mastra/core": "1.87.0",
+    "@ai-sdk/openai-compatible": "3.0.101"
+  }
+}

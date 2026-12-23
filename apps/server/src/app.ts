@@ -1,0 +1,75 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { Hono } from 'hono';
+import { csrf } from 'hono/csrf';
+import type { Db } from '@pm/db';
+import { requireAuth } from './auth.ts';
+import type { Config } from './config.ts';
+import { logger } from './logger.ts';
+import { authRoutes } from './routes/auth.ts';
+import { secretRoutes } from './routes/secrets.ts';
+import { settingsRoutes } from './routes/settings.ts';
+import { HttpError } from './services/errors.ts';
+import { SecretsService } from './services/secrets.ts';
+import { type LlmConnection, SettingsService } from './services/settings.ts';
+
+/** What the HTTP layer needs from the engine package. */
+export type EngineApi = {
+  testConnection(connection: LlmConnection): Promise<string>;
+};
+
+export type Services = {
+  secrets: SecretsService;
+  settings: SettingsService;
+};
+
+export type AppDeps = {
+  config: Config;
+  db: Db;
+  services: Services;
+  engine: EngineApi;
+};
+
+export function createServices(config: Config, db: Db): Services {
+  const secrets = new SecretsService(db, config.masterKey);
+  const settings = new SettingsService(db, secrets);
+  return { secrets, settings };
+}
+
+export function createApp(deps: AppDeps) {
+  const app = new Hono();
+
+  app.onError((err, c) => {
+    if (err instanceof HttpError) {
+      return c.json({ error: err.message, details: err.details }, err.status);
+    }
+    logger.error({ err, path: c.req.path }, 'Unhandled error');
+    return c.json({ error: 'Internal server error' }, 500);
+  });
+
+  const api = new Hono();
+  // Blocks cross-site form posts; together with SameSite=Lax cookies this covers CSRF.
+  api.use(csrf());
+  api.get('/health', (c) => c.json({ ok: true }));
+  api.route('/auth', authRoutes(deps));
+
+  const protectedApi = new Hono();
+  protectedApi.use(requireAuth(deps.config));
+  protectedApi.route('/secrets', secretRoutes(deps));
+  protectedApi.route('/settings', settingsRoutes(deps));
+  api.route('/', protectedApi);
+
+  api.all('*', (c) => c.json({ error: 'Not found' }, 404));
+  app.route('/api', api);
+
+  // Serve the built web app (production). In development Vite serves it.
+  const webDist = deps.config.webDist;
+  if (webDist) {
+    app.use('/*', serveStatic({ root: webDist }));
+    // Single-page app fallback.
+    app.get('*', async (c) => c.html(await readFile(join(webDist, 'index.html'), 'utf8')));
+  }
+
+  return app;
+}

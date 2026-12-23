@@ -1,0 +1,4 @@
+# The server (user app) may start the sandbox helper as root, without a password, and nothing else.
+# The helper switches to a per-run UID before it runs any agent command.
+Defaults:app !requiretty, env_reset
+app ALL=(root) NOPASSWD: /usr/local/bin/pm-sandbox
