@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    image: process-manager:latest
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - '${PM_PORT:-3000}:3000'
+    volumes:
+      - pm-data:/data
+
+volumes:
+  pm-data:

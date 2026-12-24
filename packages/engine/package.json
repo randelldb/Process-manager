@@ -1,0 +1,23 @@
+{
+  "name": "@pm/engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ai-sdk/openai-compatible": "3.0.101",
+    "@ai-sdk/provider": "4.0.40",
+    "@mastra/core": "1.87.0",
+    "@mozilla/readability": "0.6.0",
+    "@pm/db": "workspace:*",
+    "@pm/shared": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "linkedom": "0.18.15",
+    "zod": "4.6.7"
+  }
+}
