@@ -1,7 +1,13 @@
 import { and, asc, desc, eq, gt } from 'drizzle-orm';
 import { type Db, humanRequests, processes, runEvents, runs, runSteps } from '@pm/db';
 import type { ProcessSnapshot } from '@pm/engine';
-import type { HumanRequestView, RunDetail, RunEventView, RunSummary } from '@pm/shared';
+import {
+  type HumanRequestView,
+  type RunDetail,
+  type RunEventView,
+  type RunSummary,
+  withDependencies,
+} from '@pm/shared';
 import { badRequest, notFound } from './errors.ts';
 import type { ProcessesService } from './processes.ts';
 
@@ -103,6 +109,8 @@ export class RunsService {
       .where(eq(runSteps.runId, id))
       .orderBy(asc(runSteps.order))
       .all();
+    const snapshot = run.processSnapshot as ProcessSnapshot;
+    const dependsOn = new Map(withDependencies(snapshot.steps).map((s) => [s.id, s.dependsOn]));
     const requests = this.db
       .select()
       .from(humanRequests)
@@ -119,6 +127,7 @@ export class RunsService {
         stepId: s.stepId,
         order: s.order,
         name: s.name,
+        dependsOn: dependsOn.get(s.stepId) ?? [],
         status: s.status,
         output: s.output,
         inputTokens: s.inputTokens,

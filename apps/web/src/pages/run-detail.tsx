@@ -3,13 +3,15 @@ import { ChevronRight, RotateCcw, Wrench } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
-import type {
-  HumanRequestView,
-  RunDetail,
-  RunEventView,
-  RunStepView,
-  RunSummary,
+import {
+  type HumanRequestView,
+  type RunDetail,
+  type RunEventView,
+  type RunStepView,
+  type RunSummary,
+  stepLayers,
 } from '@pm/shared';
+import { FlowGraph } from '@/components/flow-graph';
 import { HumanRequestForm } from '@/components/human-request-form';
 import { ErrorState, Page } from '@/components/page';
 import { StatusBadge } from '@/components/status-badge';
@@ -103,7 +105,8 @@ export function RunDetailPage() {
           </div>
         ) : null}
         {r.humanRequests
-          .filter((h) => !h.answeredAt && r.status === 'waiting_for_human')
+          // A step can wait for you while other steps keep running.
+          .filter((h) => !h.answeredAt && r.status !== 'done' && r.status !== 'failed')
           .map((h) => (
             <HumanRequestForm
               key={h.id}
@@ -114,19 +117,45 @@ export function RunDetailPage() {
         <Collapsible title="Input">
           <pre className="whitespace-pre-wrap break-words text-sm">{r.input}</pre>
         </Collapsible>
-        {r.steps.map((step, i) => (
-          <StepCard
-            key={step.id}
-            requests={r.humanRequests.filter((h) => h.runStepId === step.id && h.answeredAt)}
-            step={step}
-            index={i}
-            events={events.filter((e) => e.runStepId === step.id)}
-            defaultOpen={step.status === 'running' || step.status === 'failed'}
-          />
+        {r.steps.length > 1 ? <RunFlow run={r} /> : null}
+        {r.steps.map((step) => (
+          <div key={step.id} id={`step-card-${step.stepId}`} className="scroll-mt-4">
+            <StepCard
+              requests={r.humanRequests.filter((h) => h.runStepId === step.id && h.answeredAt)}
+              step={step}
+              index={step.order}
+              events={events.filter((e) => e.runStepId === step.id)}
+              defaultOpen={step.status === 'running' || step.status === 'failed'}
+            />
+          </div>
         ))}
         <RunLevelEvents events={events.filter((e) => e.runStepId === null && e.type === 'error')} />
       </div>
     </Page>
+  );
+}
+
+/** The steps of the run as a flow, coloured by status. Clicking a step scrolls to its card. */
+function RunFlow({ run }: { run: RunDetail }) {
+  const steps = run.steps.map((s) => ({
+    key: s.stepId,
+    name: s.name,
+    dependsOn: s.dependsOn,
+    number: s.order + 1,
+    status: s.status,
+  }));
+  const rows =
+    Math.max(...stepLayers(steps.map((s) => ({ id: s.key, dependsOn: s.dependsOn }))).values()) + 1;
+  return (
+    <Card className="py-0" style={{ height: Math.min(520, Math.max(220, rows * 136 + 72)) }}>
+      <FlowGraph
+        steps={steps}
+        onSelect={(key) => {
+          if (key)
+            document.getElementById(`step-card-${key}`)?.scrollIntoView({ behavior: 'smooth' });
+        }}
+      />
+    </Card>
   );
 }
 

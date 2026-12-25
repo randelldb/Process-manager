@@ -88,7 +88,13 @@ Mail that matches no process is listed in **Inbox** as _unrecognized_: choose a 
 - **Processes** have a description (the router reads it to match incoming e-mail) and ordered
   **steps**. Each step has instructions, optional skills, the tools it may use, and an optional
   approval moment.
-- A **run** is one agent conversation: every step sees the e-mail and everything earlier steps
+- **Steps form a flow** from top to bottom. In the process editor, click a step to edit it, use +
+  below a step to add the next one and + beside it for a step that runs at the same time, and drag
+  from one step to another to make it wait. A step starts when the steps above it that point to it
+  are done; a step that waits for several steps gets all their results. If one step fails, the
+  others stop and the run fails.
+- A **run** follows the flow: a step continues the conversation of the step before it, so it sees
+  the e-mail and everything earlier steps on its path
   did. A step ends when the agent calls `complete_step`. The agent can ask you a question with
   `ask_human`; the run then waits (also across restarts) until you answer.
 - **Skills** are folders in `/data/skills/<name>/SKILL.md` (Agent Skills format), shared by all

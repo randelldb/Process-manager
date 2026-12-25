@@ -15,6 +15,7 @@ const toStep = (row: StepRow): Step => ({
   skills: row.skills,
   tools: row.tools as ToolId[],
   requireHuman: row.requireHuman,
+  dependsOn: row.dependsOn,
 });
 
 /**
@@ -122,6 +123,15 @@ export class ProcessesService {
     }
     const ids = input.steps.map((s) => s.id).filter(Boolean);
     if (new Set(ids).size !== ids.length) problems.push('Duplicate step ids');
+    // Dependencies point backwards only, so the graph has no cycles.
+    input.steps.forEach((s, i) => {
+      for (const a of s.after ?? []) {
+        if (a >= i)
+          problems.push(
+            `Step ${i + 1} ("${s.name}") can only run after steps that come before it in the list`,
+          );
+      }
+    });
     if (problems.length) throw badRequest(problems.join('. '), problems);
   }
 
@@ -169,7 +179,10 @@ export class ProcessesService {
     for (const { id } of existing) {
       if (!keep.includes(id)) tx.delete(steps).where(eq(steps.id, id)).run();
     }
+    // New steps get their id up front, so dependencies can refer to them.
+    const stepIds = input.steps.map((s) => s.id ?? crypto.randomUUID());
     input.steps.forEach((s, order) => {
+      const after = s.after ?? (order > 0 ? [order - 1] : []);
       const values = {
         processId,
         order,
@@ -178,9 +191,13 @@ export class ProcessesService {
         skills: [...new Set(s.skills)],
         tools: [...new Set(s.tools)],
         requireHuman: s.requireHuman,
+        dependsOn: [...new Set(after)].map((a) => stepIds[a]!),
       };
       if (s.id) tx.update(steps).set(values).where(eq(steps.id, s.id)).run();
-      else tx.insert(steps).values(values).run();
+      else
+        tx.insert(steps)
+          .values({ ...values, id: stepIds[order]! })
+          .run();
     });
   }
 

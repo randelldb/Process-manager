@@ -268,3 +268,40 @@ that deviate from them. Newest at the bottom of each phase.
 - Settings: a switch turns the ring on or off. Off means the own provider (Tavily or Brave) with
   an API key. Installations from before the ring that already have a key keep their provider;
   installations without a key default to the ring.
+
+## Step flow (dependencies)
+
+- **Model.** A step has `dependsOn`: the steps it runs after. A step starts as soon as all of them
+  are done, so paths run independently: a short path goes on while a long one is still busy, and a
+  step with several dependencies waits for all of them (a join). No dependencies: the step starts
+  when the run starts. Migration 0003 makes every existing step depend on the previous one, so
+  existing processes behave exactly as before.
+- **API.** The process input uses `after`: indexes of earlier steps in the list (left out: the
+  previous step). Indexes must point backwards, so a saved flow can never have a loop; the editor
+  keeps its steps in that order. `Step.dependsOn` holds step ids. Run snapshots from before this
+  change have no `dependsOn` and run one step after the other (`withDependencies`).
+- **Conversations.** `run_messages.run_step_id` is the step that produced the message. A step with
+  exactly one dependency continues that step's conversation (the chain of single parents back to
+  the start or to a join), so sequential processes keep one conversation per run as before and a
+  path keeps its own history. A join starts a fresh conversation with the outputs (and approval
+  decisions) of every step before it. Rows with a null `run_step_id` (older runs) belong to the
+  start of the flow.
+- **Human in the loop.** A step can ask a question or wait for approval while other steps keep
+  running; the run stays `running` and the open request is already shown (the human-requests list
+  includes running runs). An answer wakes the waiting step right away. The run only becomes
+  `waiting_for_human` when no step can go on.
+- **Failure.** Any step error aborts the other running steps (shared abort signal) and fails the
+  run; every running step is marked failed. No retries, as before.
+- **Shared resources.** Steps share the run workspace, the limits (tool calls and tokens are
+  counted per run) and the worker slot (one run still counts as one). Steps that may run at the
+  same time are named in the step prompt, with a request to use file names that do not clash.
+- **Editor.** The steps are edited as a top-to-bottom flow (React Flow, `@xyflow/react` 12.12.1;
+  13.x was only weeks old). Positions are computed, not stored: a step's row is one below its
+  deepest dependency, and within a row steps sit under their dependencies. Clicking a step opens
+  its settings in a panel on the right. + below a step inserts the next step (what came after it
+  now comes after the new step), + left/right adds a step that runs at the same time. Dragging from
+  a step's bottom dot to another step adds a dependency (refused when it would make a loop);
+  selecting a line and pressing Delete, or the × on it, removes one. Removing a step reconnects the
+  steps after it to the steps before it. The editing operations are pure functions in
+  `apps/web/src/lib/flow.ts` with unit tests. The run page shows the same flow, read-only, coloured
+  by step status.

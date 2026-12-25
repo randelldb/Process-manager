@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import type {
@@ -10,13 +10,13 @@ import type {
   ScriptSummary,
   SecretSummary,
   SkillSummary,
-  StepInput,
-  ToolId,
   ToolInfo,
 } from '@pm/shared';
 import { ConfirmButton } from '@/components/confirm-button';
+import { FlowGraph } from '@/components/flow-graph';
 import { RunNowButton } from '@/components/run-now';
 import { EmptyState, ErrorState, Page } from '@/components/page';
+import { type DraftStep, StepPanel } from '@/components/step-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,6 +26,7 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { api, errorText, validationText } from '@/lib/api';
+import { addBelow, addBeside, connect, disconnect, removeStep, toAfterIndexes } from '@/lib/flow';
 
 export function ProcessesPage() {
   const processes = useQuery({
@@ -76,7 +77,7 @@ export function ProcessesPage() {
   );
 }
 
-type DraftStep = StepInput & { key: string };
+/** The draft keeps its steps in a valid order: every step after the steps it runs after. */
 type Draft = Omit<ProcessInput, 'steps'> & { steps: DraftStep[] };
 
 const newStep = (): DraftStep => ({
@@ -86,6 +87,7 @@ const newStep = (): DraftStep => ({
   skills: [],
   tools: [],
   requireHuman: false,
+  dependsOn: [],
 });
 
 const emptyDraft = (): Draft => ({
@@ -110,12 +112,21 @@ function toDraft(p: Process): Draft {
       skills: s.skills,
       tools: s.tools,
       requireHuman: s.requireHuman,
+      dependsOn: s.dependsOn,
     })),
   };
 }
 
 function toInput(d: Draft): ProcessInput {
-  return { ...d, steps: d.steps.map(({ key: _key, ...s }) => s) };
+  return {
+    ...d,
+    steps: toAfterIndexes(d.steps).map(
+      ({ step: { key: _key, dependsOn: _deps, ...s }, after }) => ({
+        ...s,
+        after,
+      }),
+    ),
+  };
 }
 
 const toggle = <T,>(list: T[], value: T, on: boolean) =>
@@ -146,9 +157,47 @@ export function ProcessEditorPage() {
     enabled: !isNew,
   });
   const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   useEffect(() => {
     if (process.data) setDraft(toDraft(process.data));
   }, [process.data]);
+
+  // Graph callbacks read the latest draft through a ref, so they can stay stable.
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const setSteps = useCallback(
+    (steps: DraftStep[]) => setDraft({ ...draftRef.current, steps }),
+    [],
+  );
+  const onAddBelow = useCallback(
+    (key: string) => {
+      const step = newStep();
+      setSteps(addBelow(draftRef.current.steps, key, step));
+      setSelectedKey(step.key);
+    },
+    [setSteps],
+  );
+  const onAddBeside = useCallback(
+    (key: string, side: 'left' | 'right') => {
+      const step = newStep();
+      setSteps(addBeside(draftRef.current.steps, key, side, step));
+      setSelectedKey(step.key);
+    },
+    [setSteps],
+  );
+  const onConnect = useCallback(
+    (source: string, target: string) => {
+      const result = connect(draftRef.current.steps, source, target);
+      if (result.ok) setSteps(result.steps);
+      else toast.error(result.reason);
+    },
+    [setSteps],
+  );
+  const onDisconnect = useCallback(
+    (source: string, target: string) =>
+      setSteps(disconnect(draftRef.current.steps, source, target)),
+    [setSteps],
+  );
 
   const save = useMutation({
     mutationFn: () =>
@@ -191,15 +240,13 @@ export function ProcessEditorPage() {
       ...d,
       steps: d.steps.map((s) => (s.key === key ? { ...s, ...patch } : s)),
     }));
-  const moveStep = (index: number, delta: number) =>
-    setDraft((d) => {
-      const steps = [...d.steps];
-      const [s] = steps.splice(index, 1);
-      steps.splice(index + delta, 0, s!);
-      return { ...d, steps };
-    });
-  const removeStep = (key: string) =>
-    setDraft((d) => ({ ...d, steps: d.steps.filter((s) => s.key !== key) }));
+  const selectedIndex = draft.steps.findIndex((s) => s.key === selectedKey);
+  const selected = selectedIndex === -1 ? undefined : draft.steps[selectedIndex];
+  const addStartStep = () => {
+    const step = newStep();
+    setDraft((d) => ({ ...d, steps: [step, ...d.steps] }));
+    setSelectedKey(step.key);
+  };
 
   return (
     <Page
@@ -284,140 +331,62 @@ export function ProcessEditorPage() {
         </Card>
 
         <div className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium">Steps</h2>
-          {draft.steps.map((step, index) => (
-            <Card key={step.key}>
-              <CardHeader className="flex flex-row items-center gap-2 space-y-0">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium">
-                  {index + 1}
-                </span>
-                <CardTitle className="flex-1 text-sm">{step.name || 'Untitled step'}</CardTitle>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Move up"
-                  disabled={index === 0}
-                  onClick={() => moveStep(index, -1)}
-                >
-                  <ArrowUp className="size-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Move down"
-                  disabled={index === draft.steps.length - 1}
-                  onClick={() => moveStep(index, 1)}
-                >
-                  <ArrowDown className="size-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Remove step"
-                  disabled={draft.steps.length === 1}
-                  onClick={() => removeStep(step.key)}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <Label>Name</Label>
-                  <Input
-                    value={step.name}
-                    placeholder="Research"
-                    onChange={(e) => updateStep(step.key, { name: e.target.value })}
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label>Instructions</Label>
-                  <Textarea
-                    rows={4}
-                    value={step.instructions}
-                    placeholder="What the agent should do in this step."
-                    onChange={(e) => updateStep(step.key, { instructions: e.target.value })}
-                  />
-                </div>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="flex flex-col gap-1.5">
-                    <Label>Skills</Label>
-                    <p className="text-xs text-muted-foreground">
-                      None selected: the agent picks a skill itself.
-                    </p>
-                    <div className="flex max-h-44 flex-col gap-1.5 overflow-auto rounded-md border p-2">
-                      {skills.data?.length ? (
-                        skills.data.map((s) => (
-                          <label
-                            key={s.name}
-                            className="flex items-start gap-2 text-sm"
-                            title={s.description}
-                          >
-                            <Checkbox
-                              className="mt-0.5"
-                              checked={step.skills.includes(s.name)}
-                              onCheckedChange={(v) =>
-                                updateStep(step.key, {
-                                  skills: toggle(step.skills, s.name, v === true),
-                                })
-                              }
-                            />
-                            <span className="font-mono">{s.name}</span>
-                          </label>
-                        ))
-                      ) : (
-                        <span className="text-sm text-muted-foreground">No skills yet.</span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label>Tools</Label>
-                    <p className="text-xs text-muted-foreground">
-                      Only selected tools are available in this step.
-                    </p>
-                    <div className="flex flex-col gap-1.5 rounded-md border p-2">
-                      {tools.data?.map((t) => (
-                        <label
-                          key={t.id}
-                          className="flex items-start gap-2 text-sm"
-                          title={t.description}
-                        >
-                          <Checkbox
-                            className="mt-0.5"
-                            disabled={t.alwaysOn}
-                            checked={t.alwaysOn || step.tools.includes(t.id)}
-                            onCheckedChange={(v) =>
-                              updateStep(step.key, {
-                                tools: toggle<ToolId>(step.tools, t.id, v === true),
-                              })
-                            }
-                          />
-                          <span>
-                            <span className="font-mono">{t.id}</span>
-                            <span className="text-muted-foreground"> · {t.description}</span>
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                <label className="flex items-center gap-2 text-sm">
-                  <Checkbox
-                    checked={step.requireHuman}
-                    onCheckedChange={(v) => updateStep(step.key, { requireHuman: v === true })}
-                  />
-                  Requires human approval after this step
-                </label>
-              </CardContent>
-            </Card>
-          ))}
-          <div>
-            <Button
-              variant="outline"
-              onClick={() => setDraft((d) => ({ ...d, steps: [...d.steps, newStep()] }))}
-            >
-              <Plus className="size-4" /> Add step
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-medium">Steps</h2>
+              <p className="text-xs text-muted-foreground">
+                Click a step to edit it. Use + below a step to add the next step, + beside it for a
+                step that runs at the same time. Drag from the dot under a step to another step to
+                make it wait; select a line and press Delete to remove it.
+              </p>
+            </div>
+            <Button variant="outline" size="sm" onClick={addStartStep}>
+              <Plus className="size-4" /> Start step
             </Button>
           </div>
+          <Card className="relative flex h-[600px] flex-row gap-0 overflow-hidden py-0">
+            <div className="min-w-0 flex-1">
+              <FlowGraph
+                editable
+                steps={draft.steps.map((s, i) => ({
+                  key: s.key,
+                  name: s.name,
+                  dependsOn: s.dependsOn,
+                  number: i + 1,
+                  requireHuman: s.requireHuman,
+                }))}
+                selectedKey={selectedKey}
+                onSelect={setSelectedKey}
+                onAddBelow={onAddBelow}
+                onAddBeside={onAddBeside}
+                onConnect={onConnect}
+                onDisconnect={onDisconnect}
+              />
+            </div>
+            {selected ? (
+              <aside
+                key={selected.key}
+                className="absolute inset-y-0 right-0 z-10 w-full max-w-md border-l bg-background shadow-xl duration-200 animate-in slide-in-from-right lg:static lg:w-[420px] lg:shadow-none"
+              >
+                <StepPanel
+                  step={selected}
+                  number={selectedIndex + 1}
+                  steps={draft.steps}
+                  skills={skills.data}
+                  tools={tools.data}
+                  canDelete={draft.steps.length > 1}
+                  onChange={(patch) => updateStep(selected.key, patch)}
+                  onRemoveDependency={(dep) => onDisconnect(dep, selected.key)}
+                  onSelect={setSelectedKey}
+                  onDelete={() => {
+                    setSteps(removeStep(draft.steps, selected.key));
+                    setSelectedKey(null);
+                  }}
+                  onClose={() => setSelectedKey(null)}
+                />
+              </aside>
+            ) : null}
+          </Card>
         </div>
 
         {!isNew ? (

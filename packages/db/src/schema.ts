@@ -74,6 +74,11 @@ export const steps = sqliteTable(
       .notNull()
       .default(sql`'[]'`),
     requireHuman: integer('require_human', { mode: 'boolean' }).notNull().default(false),
+    /** Ids of the steps this step runs after (same process). Empty: it starts right away. */
+    dependsOn: text('depends_on', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
   },
   (t) => [index('steps_process_idx').on(t.processId, t.order)],
 );
@@ -241,6 +246,9 @@ export const assistantMessages = sqliteTable(
 /**
  * The agent conversation of a run, one row per message (system/user/assistant/tool), in order.
  * This is the durable state that lets a run pause for a human and resume after a restart.
+ * `run_step_id` is the step whose turn produced the message. A step's conversation is its own
+ * messages after those of its chain of single parents (see RunEngine.conversationChain). Rows
+ * with a null `run_step_id` come from before steps had dependencies and belong to the start.
  */
 export const runMessages = sqliteTable(
   'run_messages',
@@ -249,6 +257,7 @@ export const runMessages = sqliteTable(
     runId: text('run_id')
       .notNull()
       .references(() => runs.id, { onDelete: 'cascade' }),
+    runStepId: text('run_step_id'),
     message: text('message', { mode: 'json' }).notNull(),
     createdAt: createdAt(),
   },

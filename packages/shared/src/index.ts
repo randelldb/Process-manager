@@ -285,18 +285,31 @@ export const stepInputSchema = z.object({
   skills: z.array(skillNameSchema).max(50),
   tools: z.array(toolIdSchema).max(toolIds.length),
   requireHuman: z.boolean(),
+  /**
+   * The steps this step runs after, as indexes into the `steps` array; each must be lower than
+   * the step's own index. The step starts when all of them are done. `[]`: the step starts right
+   * away. Left out: after the previous step (or right away for the first step).
+   */
+  after: z
+    .array(z.number().int().nonnegative())
+    .max(50)
+    .optional()
+    .describe(
+      'Indexes (0-based) of earlier steps in this list that must finish before this step starts. ' +
+        'Omit to run after the previous step. Steps with the same "after" run at the same time.',
+    ),
 });
-export type StepInput = z.infer<typeof stepInputSchema>;
+export type StepInput = z.input<typeof stepInputSchema>;
 
 export const processInputSchema = z.object({
   name: z.string().trim().min(1, 'A process needs a name').max(200),
   description: z.string().max(5_000),
   enabled: z.boolean(),
   secretIds: z.array(z.string()).max(200),
-  /** In execution order. */
+  /** In an order where every step comes after the steps it depends on. */
   steps: z.array(stepInputSchema).min(1, 'A process needs at least one step').max(50),
 });
-export type ProcessInput = z.infer<typeof processInputSchema>;
+export type ProcessInput = z.input<typeof processInputSchema>;
 
 export type Step = {
   id: string;
@@ -306,7 +319,43 @@ export type Step = {
   skills: string[];
   tools: ToolId[];
   requireHuman: boolean;
+  /** Ids of the steps this step runs after. Empty: it starts right away. */
+  dependsOn: string[];
 };
+
+/**
+ * Fills in `dependsOn` for steps stored before dependencies existed (run snapshots): those ran
+ * one after the other, so each depends on the previous step.
+ */
+export function withDependencies<T extends { id: string; dependsOn?: string[] }>(
+  steps: T[],
+): (T & { dependsOn: string[] })[] {
+  return steps.map((s, i) => ({
+    ...s,
+    dependsOn: s.dependsOn ?? (i > 0 ? [steps[i - 1]!.id] : []),
+  }));
+}
+
+/**
+ * The layer of every step (by id) for a top-to-bottom layout: 0 for steps without
+ * dependencies, otherwise one more than the deepest step it depends on.
+ */
+export function stepLayers(steps: { id: string; dependsOn: string[] }[]): Map<string, number> {
+  const byId = new Map(steps.map((s) => [s.id, s]));
+  const layers = new Map<string, number>();
+  const visit = (id: string, seen: Set<string>): number => {
+    const known = layers.get(id);
+    if (known !== undefined) return known;
+    if (seen.has(id)) return 0; // a cycle; the editor and the API prevent these
+    seen.add(id);
+    const deps = (byId.get(id)?.dependsOn ?? []).filter((d) => byId.has(d));
+    const layer = deps.length ? Math.max(...deps.map((d) => visit(d, seen))) + 1 : 0;
+    layers.set(id, layer);
+    return layer;
+  };
+  for (const s of steps) visit(s.id, new Set());
+  return layers;
+}
 
 export type ProcessSummary = {
   id: string;
@@ -363,6 +412,8 @@ export type RunStepView = {
   stepId: string;
   order: number;
   name: string;
+  /** Step ids (`stepId`, not run step ids) of the steps this one runs after. */
+  dependsOn: string[];
   status: RunStepStatus;
   output: string | null;
   inputTokens: number;

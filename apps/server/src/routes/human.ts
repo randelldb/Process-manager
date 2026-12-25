@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, notInArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { humanRequests, processes, runs, runSteps } from '@pm/db';
 import { answerHumanRequestInputSchema, type OpenHumanRequest } from '@pm/shared';
@@ -16,7 +16,8 @@ export function humanRoutes({ db, engine, onRunQueued }: AppDeps) {
         .innerJoin(runs, eq(runs.id, humanRequests.runId))
         .innerJoin(processes, eq(processes.id, runs.processId))
         .leftJoin(runSteps, eq(runSteps.id, humanRequests.runStepId))
-        .where(and(isNull(humanRequests.answeredAt), eq(runs.status, 'waiting_for_human')))
+        // Not only waiting runs: a step can wait while other steps of the run keep running.
+        .where(and(isNull(humanRequests.answeredAt), notInArray(runs.status, ['done', 'failed'])))
         .orderBy(asc(humanRequests.createdAt))
         .all();
       return c.json<OpenHumanRequest[]>(
