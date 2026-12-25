@@ -1,7 +1,7 @@
 services:
   app:
     build: .
-    image: process-manager:latest
+    image: ${PM_IMAGE:-process-manager:latest}
     restart: unless-stopped
     env_file: .env
     ports:
