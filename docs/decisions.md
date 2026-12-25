@@ -274,8 +274,14 @@ that deviate from them. Newest at the bottom of each phase.
 - **Model.** A step has `dependsOn`: the steps it runs after. A step starts as soon as all of them
   are done, so paths run independently: a short path goes on while a long one is still busy, and a
   step with several dependencies waits for all of them (a join). No dependencies: the step starts
-  when the run starts. Migration 0003 makes every existing step depend on the previous one, so
+  when the run starts. Migration 0004 makes every existing step depend on the previous one, so
   existing processes behave exactly as before.
+- **Migrations 0003 and 0004.** 0003 is the `parallel` flag from a build that never reached
+  `main` but did run on a test database; 0004 turns that flag (or the plain order) into
+  `depends_on` and drops it. Drizzle only compares timestamps, so 0003 carries a timestamp from
+  before that build: databases that already ran it skip it, all others run both.
+  `packages/db/src/migrations.test.ts` covers a fresh database, the released schema and that
+  test database.
 - **API.** The process input uses `after`: indexes of earlier steps in the list (left out: the
   previous step). Indexes must point backwards, so a saved flow can never have a loop; the editor
   keeps its steps in that order. `Step.dependsOn` holds step ids. Run snapshots from before this

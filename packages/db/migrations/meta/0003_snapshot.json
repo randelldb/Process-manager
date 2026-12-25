@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "003fd53a-289e-42c0-a5b9-265739113f2a",
+  "id": "01b3e5df-633c-498d-ac0f-532e22198ae6",
   "prevId": "6ad8f8e0-80a2-490d-92a3-0269a1dc1d18",
   "tables": {
     "assistant_messages": {
@@ -974,13 +974,13 @@
           "autoincrement": false,
           "default": false
         },
-        "depends_on": {
-          "name": "depends_on",
-          "type": "text",
+        "parallel": {
+          "name": "parallel",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'[]'"
+          "default": false
         }
       },
       "indexes": {
