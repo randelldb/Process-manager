@@ -45,9 +45,9 @@ export function SkillsPage() {
             <li key={s.name}>
               <Link to={`/skills/${s.name}`} className="block px-4 py-3 hover:bg-muted/50">
                 <div className="flex items-center gap-2 font-mono text-sm font-medium">
-                  {s.name}
+                  <span className="min-w-0 break-all">{s.name}</span>
                   {s.error ? (
-                    <AlertTriangle className="size-4 text-amber-500 dark:text-amber-400" />
+                    <AlertTriangle className="size-4 shrink-0 text-amber-500 dark:text-amber-400" />
                   ) : null}
                 </div>
                 <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">
@@ -186,7 +186,7 @@ export function SkillEditorPage() {
         {skill.data?.files.length ? (
           <div className="text-sm">
             <p className="font-medium">Other files in this skill</p>
-            <ul className="mt-1 list-inside list-disc font-mono text-xs text-muted-foreground">
+            <ul className="mt-1 list-inside list-disc font-mono text-xs break-all text-muted-foreground">
               {skill.data.files.map((f) => (
                 <li key={f}>{f}</li>
               ))}

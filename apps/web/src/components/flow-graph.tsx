@@ -22,7 +22,7 @@ import type { RunStepStatus } from '@pm/shared';
 import { StatusBadge } from '@/components/status-badge';
 import { layout, NODE_HEIGHT, NODE_WIDTH } from '@/lib/flow';
 import { useTheme } from '@/lib/theme';
-import { cn } from '@/lib/utils';
+import { cn, coarsePointer } from '@/lib/utils';
 
 export type FlowNodeInfo = {
   key: string;
@@ -62,6 +62,9 @@ const statusBorder: Record<RunStepStatus, string> = {
   done: 'border-emerald-500',
   failed: 'border-destructive',
 };
+
+/** Less empty space around the flow on small screens, so the steps stay readable. */
+const fitOptions = () => ({ padding: window.innerWidth < 640 ? 0.08 : 0.25, maxZoom: 1 });
 
 /**
  * The steps of a process as a top-to-bottom flow: steps side by side run at the same time, a
@@ -117,7 +120,7 @@ function FlowCanvas({ steps, selectedKey, onSelect, editable = false, className,
   // Keep the whole flow in view when steps are added or removed.
   const shape = steps.map((s) => `${s.key}:${s.dependsOn.join(',')}`).join('|');
   useEffect(() => {
-    const t = setTimeout(() => void fitView({ padding: 0.25, maxZoom: 1, duration: 200 }), 30);
+    const t = setTimeout(() => void fitView({ ...fitOptions(), duration: 200 }), 30);
     return () => clearTimeout(t);
   }, [shape, fitView]);
 
@@ -129,7 +132,7 @@ function FlowCanvas({ steps, selectedKey, onSelect, editable = false, className,
     let t: ReturnType<typeof setTimeout> | undefined;
     const observer = new ResizeObserver(() => {
       clearTimeout(t);
-      t = setTimeout(() => void fitView({ padding: 0.25, maxZoom: 1, duration: 200 }), 50);
+      t = setTimeout(() => void fitView({ ...fitOptions(), duration: 200 }), 50);
     });
     observer.observe(el);
     return () => {
@@ -141,13 +144,17 @@ function FlowCanvas({ steps, selectedKey, onSelect, editable = false, className,
   return (
     <div ref={container} className={cn('h-full w-full', className)}>
       <ReactFlow<StepNode, FlowEdge>
+        className={editable ? undefined : 'touch-page-scroll'}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         colorMode={resolved}
         fitView
-        fitViewOptions={{ padding: 0.25, maxZoom: 1 }}
+        fitViewOptions={fitOptions()}
+        // On touch screens a finger on a read-only flow scrolls the page; the buttons still zoom.
+        panOnDrag={editable || !coarsePointer()}
+        preventScrolling={editable || !coarsePointer()}
         minZoom={0.3}
         maxZoom={1.5}
         nodesDraggable={false}

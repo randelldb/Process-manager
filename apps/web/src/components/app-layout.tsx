@@ -153,8 +153,8 @@ function SidebarContent({
             title={collapsed ? item.label : undefined}
             className={({ isActive }) =>
               cn(
-                'relative flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-sidebar-accent',
-                collapsed && 'justify-center py-2',
+                'relative flex items-center gap-2 rounded-md px-2 py-2.5 text-sm hover:bg-sidebar-accent md:py-1.5',
+                collapsed && 'justify-center md:py-2',
                 isActive && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
               )
             }

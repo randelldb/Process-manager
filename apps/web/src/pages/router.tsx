@@ -110,7 +110,9 @@ export function RouterPage() {
                 <Badge variant="outline">Customised</Badge>
               )}
               {dirty ? <Badge variant="outline">Unsaved changes</Badge> : null}
-              <span className="font-mono text-xs text-muted-foreground">{router.data.path}</span>
+              <span className="font-mono text-xs break-all text-muted-foreground">
+                {router.data.path}
+              </span>
             </div>
             <Tabs defaultValue="edit">
               <TabsList>

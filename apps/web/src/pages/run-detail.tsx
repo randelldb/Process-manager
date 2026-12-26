@@ -71,7 +71,7 @@ export function RunDetailPage() {
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border px-4 py-3 text-sm">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg sm:gap-x-6 border px-4 py-3 text-sm">
           <StatusBadge status={r.status} />
           <Stat label="Duration" value={formatDuration(r.startedAt, r.finishedAt)} />
           <Stat
@@ -100,7 +100,7 @@ export function RunDetailPage() {
           </p>
         ) : null}
         {r.error ? (
-          <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+          <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm wrap-anywhere text-destructive">
             <strong>Run failed:</strong> {r.error}
           </div>
         ) : null}
@@ -115,11 +115,11 @@ export function RunDetailPage() {
             />
           ))}
         <Collapsible title="Input">
-          <pre className="whitespace-pre-wrap break-words text-sm">{r.input}</pre>
+          <pre className="whitespace-pre-wrap wrap-anywhere text-sm">{r.input}</pre>
         </Collapsible>
         {r.steps.length > 1 ? <RunFlow run={r} /> : null}
         {r.steps.map((step) => (
-          <div key={step.id} id={`step-card-${step.stepId}`} className="scroll-mt-4">
+          <div key={step.id} id={`step-card-${step.stepId}`} className="scroll-mt-16">
             <StepCard
               requests={r.humanRequests.filter((h) => h.runStepId === step.id && h.answeredAt)}
               step={step}
@@ -217,12 +217,14 @@ function StepCard({
   return (
     <Card className="gap-0 py-0">
       <CardHeader className="flex flex-row flex-wrap items-center gap-3 space-y-0 py-3">
-        <span className="flex size-6 items-center justify-center rounded-full bg-muted text-xs font-medium">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium">
           {index + 1}
         </span>
-        <span className="font-medium">{step.name}</span>
+        <span className="min-w-0 flex-1 font-medium wrap-anywhere sm:flex-initial">
+          {step.name}
+        </span>
         <StatusBadge status={step.status} />
-        <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+        <span className="w-full text-xs text-muted-foreground tabular-nums sm:ml-auto sm:w-auto">
           {formatDuration(step.startedAt, step.finishedAt)} ·{' '}
           {formatTokens(step.inputTokens + step.outputTokens)} tokens · {formatCost(step.cost)}
         </span>
@@ -242,7 +244,7 @@ function StepCard({
           <div
             key={h.id}
             className={cn(
-              'rounded-md border px-3 py-2 text-sm',
+              'rounded-md border px-3 py-2 text-sm wrap-anywhere',
               h.decision === 'rejected'
                 ? 'border-destructive/40 bg-destructive/5'
                 : 'border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40',
@@ -363,7 +365,7 @@ const hasError = (v: unknown) => typeof v === 'object' && v !== null && 'error' 
 
 function TimelineItem({ item }: { item: Item }) {
   const time = (
-    <span className="text-[10px] text-muted-foreground">
+    <span className="shrink-0 text-[10px] text-muted-foreground">
       {new Date(item.at).toLocaleTimeString()}
     </span>
   );
@@ -373,13 +375,13 @@ function TimelineItem({ item }: { item: Item }) {
         <Collapsible
           className={cn(item.isError && 'border-destructive/40')}
           title={
-            <span className="flex flex-1 items-center gap-2">
-              <Wrench className="size-3.5 text-muted-foreground" />
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              <Wrench className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="font-mono text-xs">{item.name}</span>
-              <span className="truncate font-mono text-xs font-normal text-muted-foreground">
+              <span className="min-w-0 truncate font-mono text-xs font-normal text-muted-foreground">
                 {preview(item.args)}
               </span>
-              <span className="ml-auto">
+              <span className="ml-auto shrink-0">
                 {item.result === undefined ? (
                   <span className="text-xs text-blue-600 dark:text-blue-400">running…</span>
                 ) : item.isError ? (
@@ -404,7 +406,7 @@ function TimelineItem({ item }: { item: Item }) {
   }
   if (item.kind === 'error') {
     return (
-      <li className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-sm text-destructive">
+      <li className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-sm wrap-anywhere text-destructive">
         {item.text}
       </li>
     );
@@ -413,7 +415,7 @@ function TimelineItem({ item }: { item: Item }) {
     return (
       <li className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm dark:border-amber-800 dark:bg-amber-950">
         <p className="text-xs font-medium">{item.label}</p>
-        <p className="whitespace-pre-wrap">{item.text}</p>
+        <p className="whitespace-pre-wrap wrap-anywhere">{item.text}</p>
       </li>
     );
   }
@@ -422,13 +424,13 @@ function TimelineItem({ item }: { item: Item }) {
       <li>
         <Collapsible
           title={
-            <span className="flex flex-1 items-center gap-2 text-xs text-muted-foreground">
+            <span className="flex flex-1 items-center min-w-0 gap-2 text-xs text-muted-foreground">
               {item.label}
               <span className="ml-auto">{time}</span>
             </span>
           }
         >
-          <pre className="whitespace-pre-wrap break-words text-xs">{item.text}</pre>
+          <pre className="whitespace-pre-wrap wrap-anywhere text-xs">{item.text}</pre>
         </Collapsible>
       </li>
     );

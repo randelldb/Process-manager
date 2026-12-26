@@ -205,7 +205,7 @@ function SystemPromptCard({ settings }: { settings: Settings }) {
           rows={8}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          className="font-mono text-xs"
+          className="font-mono text-base md:text-xs"
         />
         <div>
           <Button disabled={save.isPending} onClick={() => save.mutate({ systemPrompt: value })}>
@@ -400,19 +400,22 @@ function SecretsCard() {
           <ul className="divide-y rounded-md border">
             {list.data.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
-                <Badge variant="secondary" className="font-mono">
+                <Badge
+                  variant="secondary"
+                  className="max-w-full shrink font-mono whitespace-normal break-all"
+                >
                   {s.name}
                 </Badge>
                 <span className="text-xs text-muted-foreground">
                   updated {new Date(s.updatedAt).toLocaleString()}
                 </span>
-                <div className="ml-auto flex items-center gap-2">
+                <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
                   {editing === s.id ? (
                     <>
                       <Input
                         type="password"
                         autoComplete="off"
-                        className="h-8 w-56"
+                        className="h-8 w-full sm:w-56"
                         placeholder="New value"
                         value={newValue}
                         onChange={(e) => setNewValue(e.target.value)}
@@ -447,7 +450,7 @@ function SecretsCard() {
           </ul>
         ) : null}
         <form
-          className="flex flex-wrap items-end gap-2"
+          className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             create.mutate();
@@ -455,7 +458,7 @@ function SecretsCard() {
         >
           <Field label="Name">
             <Input
-              className="w-56 font-mono"
+              className="font-mono sm:w-56"
               placeholder="GITHUB_TOKEN"
               value={name}
               onChange={(e) => setName(e.target.value.toUpperCase())}
@@ -463,7 +466,7 @@ function SecretsCard() {
           </Field>
           <Field label="Value">
             <Input
-              className="w-72"
+              className="sm:w-72"
               type="password"
               autoComplete="off"
               value={value}

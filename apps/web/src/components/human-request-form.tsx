@@ -36,9 +36,9 @@ export function HumanRequestForm({
     <div className="rounded-lg border-2 border-amber-400 bg-amber-50 p-4 dark:border-amber-700 dark:bg-amber-950/40">
       <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
         {isApproval ? (
-          <ShieldCheck className="size-4" />
+          <ShieldCheck className="size-4 shrink-0" />
         ) : (
-          <MessageCircleQuestion className="size-4" />
+          <MessageCircleQuestion className="size-4 shrink-0" />
         )}
         {isApproval
           ? `Approval needed${stepName ? ` for step “${stepName}”` : ''}`
@@ -47,12 +47,12 @@ export function HumanRequestForm({
       {isApproval ? (
         <>
           <p className="mb-1 text-xs text-muted-foreground">Result of the step:</p>
-          <div className="mb-3 max-h-96 overflow-auto whitespace-pre-wrap rounded-md border bg-background p-3 text-sm">
+          <div className="mb-3 max-h-96 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border bg-background p-3 text-sm">
             {request.question}
           </div>
         </>
       ) : (
-        <p className="mb-3 whitespace-pre-wrap text-sm">{request.question}</p>
+        <p className="mb-3 whitespace-pre-wrap wrap-anywhere text-sm">{request.question}</p>
       )}
       <Textarea
         rows={3}

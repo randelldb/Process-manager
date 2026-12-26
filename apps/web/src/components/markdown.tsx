@@ -50,7 +50,7 @@ export function Markdown({ text }: { text: string }) {
       blocks.push(<p key={i}>{inline(line)}</p>);
     }
   }
-  return <div className="text-sm leading-relaxed">{blocks}</div>;
+  return <div className="text-sm leading-relaxed wrap-anywhere">{blocks}</div>;
 }
 
 function inline(text: string): ReactNode {

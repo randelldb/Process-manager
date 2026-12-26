@@ -59,9 +59,9 @@ export function ProcessesPage() {
             <li key={p.id}>
               <Link to={`/processes/${p.id}`} className="block px-4 py-3 hover:bg-muted/50">
                 <div className="flex items-center gap-2 text-sm font-medium">
-                  {p.name}
+                  <span className="min-w-0 wrap-anywhere">{p.name}</span>
                   {!p.enabled ? <Badge variant="outline">disabled</Badge> : null}
-                  <span className="ml-auto text-xs font-normal text-muted-foreground">
+                  <span className="ml-auto shrink-0 text-xs font-normal text-muted-foreground">
                     {p.stepCount} {p.stepCount === 1 ? 'step' : 'steps'}
                   </span>
                 </div>
@@ -303,7 +303,10 @@ export function ProcessEditorPage() {
               {secrets.data?.length ? (
                 <div className="flex flex-wrap gap-x-4 gap-y-2">
                   {secrets.data.map((s) => (
-                    <label key={s.id} className="flex items-center gap-2 font-mono text-sm">
+                    <label
+                      key={s.id}
+                      className="flex min-w-0 items-center gap-2 font-mono text-sm break-all"
+                    >
                       <Checkbox
                         checked={draft.secretIds.includes(s.id)}
                         onCheckedChange={(v) =>
@@ -334,7 +337,11 @@ export function ProcessEditorPage() {
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <h2 className="text-sm font-medium">Steps</h2>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground lg:hidden">
+                Tap a step to edit it, to add a step after or beside it, or to choose which steps it
+                waits for.
+              </p>
+              <p className="hidden text-xs text-muted-foreground lg:block">
                 Click a step to edit it. Use + below a step to add the next step, + beside it for a
                 step that runs at the same time. Drag from the dot under a step to another step to
                 make it wait; select a line and press Delete to remove it.
@@ -344,7 +351,7 @@ export function ProcessEditorPage() {
               <Plus className="size-4" /> Start step
             </Button>
           </div>
-          <Card className="relative flex h-[600px] flex-row gap-0 overflow-hidden py-0">
+          <Card className="relative flex h-[60svh] min-h-80 flex-row sm:h-[600px] gap-0 overflow-hidden py-0">
             <div className="min-w-0 flex-1">
               <FlowGraph
                 editable
@@ -366,7 +373,7 @@ export function ProcessEditorPage() {
             {selected ? (
               <aside
                 key={selected.key}
-                className="absolute inset-y-0 right-0 z-10 w-full max-w-md border-l bg-background shadow-xl duration-200 animate-in slide-in-from-right lg:static lg:w-[420px] lg:shadow-none"
+                className="fixed inset-0 z-40 h-dvh bg-background shadow-xl duration-200 animate-in slide-in-from-right motion-reduce:animate-none sm:absolute sm:inset-y-0 sm:right-0 sm:left-auto sm:z-10 sm:h-auto sm:w-full sm:max-w-md sm:border-l lg:static lg:w-[420px] lg:shadow-none"
               >
                 <StepPanel
                   step={selected}
@@ -377,6 +384,9 @@ export function ProcessEditorPage() {
                   canDelete={draft.steps.length > 1}
                   onChange={(patch) => updateStep(selected.key, patch)}
                   onRemoveDependency={(dep) => onDisconnect(dep, selected.key)}
+                  onAddDependency={(dep) => onConnect(dep, selected.key)}
+                  onAddBelow={() => onAddBelow(selected.key)}
+                  onAddBeside={() => onAddBeside(selected.key, 'right')}
                   onSelect={setSelectedKey}
                   onDelete={() => {
                     setSteps(removeStep(draft.steps, selected.key));
@@ -405,7 +415,7 @@ export function ProcessEditorPage() {
                   {scripts.data.map((s) => (
                     <li key={s.name}>
                       <Link
-                        className="font-mono text-sm underline-offset-4 hover:underline"
+                        className="font-mono text-sm break-all underline-offset-4 hover:underline"
                         to={`/scripts/${s.scope}/${encodeURIComponent(s.name)}`}
                       >
                         {s.name}

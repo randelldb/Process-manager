@@ -99,3 +99,9 @@
     @apply bg-background text-foreground antialiased;
   }
 }
+
+/* A read-only flow: React Flow blocks touch gestures by default, which would trap page scrolling. */
+.touch-page-scroll,
+.touch-page-scroll * {
+  touch-action: pan-x pan-y !important;
+}
