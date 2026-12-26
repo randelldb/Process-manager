@@ -46,7 +46,7 @@ export function RunNowButton({ processId, disabled }: { processId: string; disab
         </DialogHeader>
         <Textarea
           rows={12}
-          className="font-mono text-sm"
+          className="font-mono text-base md:text-sm"
           value={input}
           onChange={(e) => setInput(e.target.value)}
         />

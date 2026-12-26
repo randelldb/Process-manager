@@ -63,10 +63,10 @@ export function ScriptsPage() {
                   <li key={`${s.scope}/${s.name}`}>
                     <Link
                       to={`/scripts/${s.scope}/${encodeURIComponent(s.name)}`}
-                      className="flex items-center justify-between px-4 py-2.5 hover:bg-muted/50"
+                      className="flex flex-col gap-0.5 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 hover:bg-muted/50"
                     >
-                      <span className="font-mono text-sm">{s.name}</span>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="min-w-0 font-mono text-sm break-all">{s.name}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">
                         {formatSize(s.size)} · {new Date(s.updatedAt).toLocaleString()}
                       </span>
                     </Link>

@@ -49,7 +49,7 @@ export function CodeEditor({
   }, [language]);
 
   return (
-    <div className="overflow-hidden rounded-md border text-sm">
+    <div className="overflow-hidden rounded-md border text-base md:text-sm">
       <CodeMirror
         value={value}
         onChange={onChange}

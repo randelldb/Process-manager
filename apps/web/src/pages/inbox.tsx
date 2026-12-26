@@ -57,7 +57,7 @@ export function InboxPage() {
                 </span>
               ) : null}
             </h2>
-            <div className="flex gap-1">
+            <div className="flex flex-wrap gap-1">
               {(['all', 'unrecognized', 'routed', 'rejected', 'dismissed'] as const).map((s) => (
                 <Button
                   key={s}
@@ -136,12 +136,17 @@ function MessageRow({ message: m }: { message: InboundMessageView }) {
             {m.triggerName ? ` · ${m.triggerName}` : ''}
           </p>
         </div>
-        <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', statusStyle[m.status])}>
+        <span
+          className={cn(
+            'shrink-0 rounded-full px-2 py-0.5 text-xs font-medium',
+            statusStyle[m.status],
+          )}
+        >
           {m.status}
         </span>
       </button>
       {open ? (
-        <div className="flex flex-col gap-3 border-t bg-muted/20 px-4 py-3 pl-11">
+        <div className="flex flex-col gap-3 border-t bg-muted/20 px-4 py-3 sm:pl-11">
           {m.routingReason ? (
             <p className="text-xs text-muted-foreground">Routing: {m.routingReason}</p>
           ) : null}
@@ -160,7 +165,7 @@ function MessageRow({ message: m }: { message: InboundMessageView }) {
           {m.status === 'unrecognized' ? (
             <div className="flex flex-wrap items-center gap-2">
               <Select value={processId} onValueChange={setProcessId}>
-                <SelectTrigger className="w-64">
+                <SelectTrigger className="w-full sm:w-64">
                   <SelectValue placeholder="Choose a process" />
                 </SelectTrigger>
                 <SelectContent>

@@ -1,9 +1,16 @@
-import { Trash2, X } from 'lucide-react';
+import { Plus, Trash2, X } from 'lucide-react';
 import type { SkillSummary, StepInput, ToolId, ToolInfo } from '@pm/shared';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 
 /** A step while editing: `key` identifies it in the flow, `dependsOn` holds keys of other steps. */
@@ -22,6 +29,9 @@ export function StepPanel({
   canDelete,
   onChange,
   onRemoveDependency,
+  onAddDependency,
+  onAddBelow,
+  onAddBeside,
   onSelect,
   onDelete,
   onClose,
@@ -34,6 +44,9 @@ export function StepPanel({
   canDelete: boolean;
   onChange: (patch: Partial<DraftStep>) => void;
   onRemoveDependency: (key: string) => void;
+  onAddDependency: (key: string) => void;
+  onAddBelow: () => void;
+  onAddBeside: () => void;
   onSelect: (key: string) => void;
   onDelete: () => void;
   onClose: () => void;
@@ -44,6 +57,7 @@ export function StepPanel({
     return found ? `${found.number}. ${found.step.name || 'Untitled step'}` : key;
   };
   const after = step.dependsOn.filter((k) => byKey.has(k));
+  const candidates = steps.filter((s) => s.key !== step.key && !step.dependsOn.includes(s.key));
   const next = steps.filter((s) => s.dependsOn.includes(step.key));
 
   return (
@@ -67,7 +81,7 @@ export function StepPanel({
           <X className="size-4" />
         </Button>
       </div>
-      <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
+      <div className="flex flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="step-name">Name</Label>
           <Input
@@ -120,6 +134,23 @@ export function StepPanel({
             <p className="text-xs text-muted-foreground">
               Waits for all of these and gets their results.
             </p>
+          ) : null}
+          {/* Small screens: the graph's drag handles and + buttons are too small to use there. */}
+          {candidates.length ? (
+            <div className="lg:hidden">
+              <Select value="" onValueChange={onAddDependency}>
+                <SelectTrigger className="w-full" aria-label="Wait for another step">
+                  <SelectValue placeholder="Wait for another step…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {candidates.map((s) => (
+                    <SelectItem key={s.key} value={s.key}>
+                      {label(s.key)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           ) : null}
           {next.length ? (
             <p className="text-xs text-muted-foreground">
@@ -187,6 +218,14 @@ export function StepPanel({
           />
           Requires human approval after this step
         </label>
+        <div className="flex flex-wrap gap-2 border-t pt-4 lg:hidden">
+          <Button variant="outline" size="sm" onClick={onAddBelow}>
+            <Plus className="size-4" /> Add step after
+          </Button>
+          <Button variant="outline" size="sm" onClick={onAddBeside}>
+            <Plus className="size-4" /> Add step beside
+          </Button>
+        </div>
       </div>
     </div>
   );

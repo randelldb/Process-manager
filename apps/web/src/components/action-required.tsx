@@ -26,7 +26,9 @@ export function ActionRequired() {
                   <span className="font-normal text-muted-foreground"> · {r.stepName}</span>
                 ) : null}
               </p>
-              <p className="line-clamp-2 text-sm text-muted-foreground">{r.question}</p>
+              <p className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground">
+                {r.question}
+              </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {new Date(r.createdAt).toLocaleString()}
               </p>
